@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=ui-20261205';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=password-20261205';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -56,6 +56,7 @@ function isHostMode() {
 function setHostAuthResult(ok, reason = '') {
   hostLoginPending = false;
   setHostModeUI(!!ok);
+  if (ok) clearHostPassword();
 
   const btn = document.getElementById('host-login-btn');
   if (btn) {
@@ -63,6 +64,11 @@ function setHostAuthResult(ok, reason = '') {
     btn.textContent = '認証';
     btn.style.opacity = '1';
   }
+}
+
+function clearHostPassword() {
+  const pw = document.getElementById('host-password');
+  if (pw) pw.value = '';
 }
 
 function setHostModeUI(enabled) {
@@ -74,11 +80,6 @@ function setHostModeUI(enabled) {
   if (loginArea && controls) {
     loginArea.style.display = isHost ? 'none' : 'block';
     controls.style.display  = isHost ? 'block' : 'none';
-  }
-
-  if (!isHost) {
-    const pw = document.getElementById('host-password');
-    if (pw) pw.value = '';
   }
 
   if (isHost) {
@@ -335,7 +336,7 @@ function createSettingsUI() {
       <h3 style="font-size: 14px; margin-bottom: 10px; color: #ffaa00;">主催者ログイン</h3>
 
       <div id="host-login-area">
-        <input type="password" id="host-password" placeholder="パスワード" style="
+        <input type="password" id="host-password" placeholder="パスワード" aria-label="主催者パスワード" autocomplete="current-password" autocapitalize="none" spellcheck="false" style="
           width:100%;
           padding:10px;
           background: rgba(255,255,255,0.1);
@@ -621,6 +622,7 @@ function createSettingsUI() {
 
   document.getElementById('host-logout-btn').onclick = () => {
     hostLoginPending = false;
+    clearHostPassword();
     setHostModeUI(false);
     if (callbacks.onHostLogout) callbacks.onHostLogout();
     showNotification('ログアウトしました', 'info');

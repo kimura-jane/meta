@@ -27,6 +27,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSMicrophoneUsageDescription: 登壇するときに、同じ会場の参加者に声を届けるためにマイクを使います。聞くだけの参加には必要ありません。
         MetaRoomURL: $(META_ROOM_URL)
         MetaPrivacyURL: $(META_PRIVACY_URL)

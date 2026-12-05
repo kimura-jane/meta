@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js';
+} from './venue.js?v=avatars-9';
 
 import {
   connectToPartyKit,
@@ -37,7 +37,7 @@ import {
   unpinComment,
   getEmojiCategories,
   setRoomAudioMuted
-} from './connection.js';
+} from './connection.js?v=avatars-9';
 
 import { isIOSStaging, hideChatFrom, isChatHidden, clearHiddenChat, hasHiddenChat, isIncomingMuted } from './room-safety.js';
 
@@ -49,16 +49,20 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js';
+} from './settings.js?v=avatars-9';
 
 import {
   createAvatar,
+  disposeAvatar,
   setAvatarImage,
   setAvatarSpotlight,
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js';
+} from './utils.js?v=avatars-9';
+
+import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
+import { avatarUrl } from './avatar-catalog.js?v=avatars-9';
 
 // Three.js
 let scene, camera, renderer;
@@ -86,7 +90,7 @@ function purgeSensitiveClientState(reason = '') {
   remoteAvatars.forEach((userData, odUserId) => {
     try { stopRemoteOtagei(odUserId); } catch (_) {}
     if (hasScene) {
-      try { if (userData?.avatar) scene.remove(userData.avatar); } catch (_) {}
+      try { if (userData?.avatar) { scene.remove(userData.avatar); disposeAvatar(userData.avatar); } } catch (_) {}
       try { if (userData?.penlight) scene.remove(userData.penlight); } catch (_) {}
     }
   });
@@ -136,38 +140,6 @@ let nameTagLayer = null;
 let myLocalId = 'user_' + Math.random().toString(36).substr(2, 9);
 
 // アバター設定
-const CHARA_LIST = [
-  '12444', '12555', 'IMG_1677', 'IMG_1861', 'IMG_1889',
-  'IMG_2958', 'IMG_3264', 'IMG_3267', 'IMG_3269', 'IMG_3325',
-  'IMG_3326', 'IMG_3327', 'IMG_3328', 'IMG_7483', 'onigiriya_kanatake_512',
-  'IMG_3898', 'IMG_3899', 'IMG_3900', 'IMG_3901', 'IMG_3902'
-];
-
-const CHARA_EXTENSIONS = {
-  '12444': 'png',
-  '12555': 'png',
-  'IMG_1677': 'png',
-  'IMG_1861': 'png',
-  'IMG_1889': 'png',
-  'IMG_2958': 'png',
-  'IMG_3264': 'png',
-  'IMG_3267': 'png',
-  'IMG_3269': 'png',
-  'IMG_3325': 'png',
-  'IMG_3326': 'png',
-  'IMG_3327': 'webp',
-  'IMG_3328': 'webp',
-  'IMG_7483': 'png',
-  'onigiriya_kanatake_512': 'png',
-  'IMG_3898': 'png',
-  'IMG_3899': 'png',
-  'IMG_3900': 'png',
-  'IMG_3901': 'png',
-  'IMG_3902': 'jpeg'
-};
-
-const CHARA_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
-
 // 背景設定
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -186,7 +158,7 @@ const ROOT_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/'
 let myUserName = 'ゲスト' + Math.floor(Math.random() * 1000);
 let myAvatar = null;
 let myPenlight = null;
-let myAvatarImage = null;
+let myAvatarUrl = null;
 
 // リモートユーザー
 const remoteAvatars = new Map();
@@ -985,11 +957,15 @@ async function init() {
       debugLog(`[Settings] 名前変更: ${oldName} -> ${newName}`, 'info');
       showNotification(`名前を「${newName}」に変更しました`, 'success');
     },
-    onAvatarChange: (avatarName) => {
-      const ext = CHARA_EXTENSIONS[avatarName] || 'png';
-      const imageUrl = `${CHARA_BASE_URL}${avatarName}.${ext}`;
+    onAvatarChange: (id, mode) => {
+      const imageUrl = avatarUrl(id, mode);
+      if (!imageUrl) return;
       setAvatarImage(myAvatar, imageUrl);
-      myAvatarImage = avatarName;
+      // Show the face immediately after choosing a model, even after orbiting.
+      // The normal movement animation takes over as soon as the player walks.
+      const model = myAvatar.userData.meshAvatar;
+      if (model) model.rotation.y = model.userData.motion.heading = cameraAngleX;
+      myAvatarUrl = imageUrl;
       sendAvatarChange(imageUrl);
       showNotification(`アバターを変更しました`, 'success');
     },
@@ -1106,6 +1082,10 @@ function setupConnection() {
       refreshSecretGateUI();
     },
 
+    onRoomInitialized: () => {
+      if (myAvatarUrl && isContentAllowed()) sendAvatarChange(myAvatarUrl);
+    },
+
     onAuthOk: () => {
       isAuthed = true;
       setAuthOverlayMessage('');
@@ -1178,7 +1158,7 @@ function setupConnection() {
       debugLog(`[Callback] User left: ${odUserId}`);
       const userData = remoteAvatars.get(odUserId);
       if (userData) {
-        if (userData.avatar) scene.remove(userData.avatar);
+        if (userData.avatar) { scene.remove(userData.avatar); disposeAvatar(userData.avatar); }
         if (userData.penlight) scene.remove(userData.penlight);
         stopRemoteOtagei(odUserId);
         remoteAvatars.delete(odUserId);
@@ -2094,6 +2074,9 @@ function animate() {
 
   animateVenue();
   processJoystickMovement();
+  const delta = Math.min(clock.getDelta(), 0.05);
+  updateAvatarMotion(myAvatar, delta);
+  remoteAvatars.forEach(({ avatar }) => updateAvatarMotion(avatar, delta));
 
   if (myAvatar) {
     const camX = myAvatar.position.x + Math.sin(cameraAngleX) * cameraDistance;

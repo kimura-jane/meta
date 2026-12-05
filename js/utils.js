@@ -2,6 +2,10 @@
 // ユーティリティ・UI・アバター
 // ============================================
 
+import { setModelSpotlight } from './dogu-avatar.js?v=avatars-9';
+import { modelForAvatarUrl } from './avatar-catalog.js?v=avatars-9';
+import { createCatalogModel } from './catalog-models.js?v=avatars-9';
+
 const THREE = window.THREE;
 
 // --------------------------------------------
@@ -174,47 +178,78 @@ export function setAvatarImage(avatar, imageUrl) {
     const imagePlane = avatar.getObjectByName('avatarImage');
     const body = avatar.getObjectByName('avatarBody');
     const head = avatar.getObjectByName('avatarHead');
-    
-    if (!imagePlane) return;
-    
-    const loader = new THREE.TextureLoader();
-    loader.load(
-        imageUrl,
-        (texture) => {
-            texture.colorSpace = THREE.SRGBColorSpace;
-            
-            // アスペクト比を計算
-            const aspect = texture.image.width / texture.image.height;
-            const height = 2;
-            const width = height * aspect;
-            
-            // ジオメトリを更新
-            imagePlane.geometry.dispose();
-            imagePlane.geometry = new THREE.PlaneGeometry(width, height);
-            
-            // マテリアルを更新
-            imagePlane.material.map = texture;
-            imagePlane.material.needsUpdate = true;
-            
-            // 画像を表示、3Dボディを非表示
-            imagePlane.visible = true;
-            if (body) body.visible = false;
-            if (head) head.visible = false;
-            
-            avatar.userData.hasImage = true;
-            debugLog(`アバター画像設定完了: ${imageUrl}`, 'success');
-        },
-        undefined,
-        (error) => {
-            debugLog(`アバター画像読み込み失敗: ${error}`, 'warn');
+    if (!imagePlane || avatar.userData.disposed) return;
+    const request = {};
+    avatar.userData.avatarRequest = request;
+
+    const choice = modelForAvatarUrl(imageUrl);
+    if (choice) {
+        if (avatar.userData.meshAvatar?.userData.catalogId !== choice.id) {
+            removeModel(avatar);
+            avatar.userData.meshAvatar = createCatalogModel(THREE, choice);
+            avatar.add(avatar.userData.meshAvatar);
         }
-    );
+        avatar.userData.meshAvatar.userData.motion.initialized = false;
+        setModelSpotlight(avatar, avatar.userData.spotlit);
+        imagePlane.material.map?.dispose();
+        imagePlane.material.map = null;
+        imagePlane.material.needsUpdate = true;
+        imagePlane.visible = false;
+        body.visible = head.visible = false;
+        avatar.userData.hasImage = false;
+        return;
+    }
+
+    new THREE.TextureLoader().load(imageUrl, (texture) => {
+        // A slow image must not overwrite a newer avatar selection.
+        if (avatar.userData.avatarRequest !== request) {
+            texture.dispose();
+            return;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const aspect = texture.image.width / texture.image.height;
+        imagePlane.geometry.dispose();
+        imagePlane.geometry = new THREE.PlaneGeometry(2 * aspect, 2);
+        imagePlane.material.map?.dispose();
+        imagePlane.material.map = texture;
+        imagePlane.material.needsUpdate = true;
+        imagePlane.visible = true;
+        removeModel(avatar);
+        body.visible = head.visible = false;
+        avatar.userData.hasImage = true;
+        setAvatarSpotlight(avatar, avatar.userData.spotlit);
+    }, undefined, (error) => {
+        if (avatar.userData.avatarRequest === request) debugLog(`アバター画像読み込み失敗: ${error}`, 'warn');
+    });
+}
+
+function removeModel(avatar) {
+    const model = avatar.userData.meshAvatar;
+    if (!model) return;
+    avatar.remove(model);
+    model.userData.release();
+    delete avatar.userData.meshAvatar;
+}
+
+export function disposeAvatar(avatar) {
+    avatar.userData.disposed = true;
+    avatar.userData.avatarRequest = null;
+    for (const node of avatar.children) {
+        if (node.isMesh) {
+            node.geometry.dispose();
+            node.material.map?.dispose();
+            node.material.dispose();
+        }
+    }
+    removeModel(avatar);
 }
 
 // --------------------------------------------
 // アバターをスポットライトで照らす
 // --------------------------------------------
 export function setAvatarSpotlight(avatar, isLit) {
+    avatar.userData.spotlit = !!isLit;
+    setModelSpotlight(avatar, isLit);
     const body = avatar.getObjectByName('avatarBody');
     const head = avatar.getObjectByName('avatarHead');
     const imagePlane = avatar.getObjectByName('avatarImage');

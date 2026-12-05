@@ -52,3 +52,52 @@ workflows:
           python3 -c 'import os,plistlib,sys; p=plistlib.load(open(sys.argv[1],"rb")); s=p["DTSDKName"]; assert s.startswith("iphoneos") and int(s.removeprefix("iphoneos").split(".")[0]) >= 27; assert p["MinimumOSVersion"]=="15.0"; assert p["CFBundleIdentifier"]==os.environ["APP_BUNDLE_ID"]; assert p["MetaRoomURL"]==os.environ["META_ROOM_URL"]; assert p["MetaPrivacyURL"]==os.environ["META_PRIVACY_URL"]; assert p["MetaSupportURL"]==os.environ["META_SUPPORT_URL"]; print(s,p["MinimumOSVersion"])' "$APP/Info.plist"
     artifacts:
       - ios-app/build/JOMONMeta.xcarchive
+
+  jomon-meta-testflight:
+    name: JOMON Meta TestFlight (upload only)
+    max_build_duration: 35
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: jomon-meta-asc
+    environment:
+      xcode: 27.2
+      groups:
+        - jomon_meta_testflight
+      # Register this identifier before building; use the same ID in App Store Connect.
+      vars:
+        APP_BUNDLE_ID: com.jomonkusama.jomonmeta
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.jomonkusama.jomonmeta
+    scripts:
+      - name: Verify release configuration and generate the Xcode project
+        script: |
+          set -eu
+          python3 ios-app/tools/preflight.py --release
+          python3 ios-app/tools/verify_testflight.py --configure-project ios-app/project.yml
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios-app
+          xcodegen generate
+      - name: Apply App Store distribution signing
+        script: |
+          set -eu
+          cd ios-app
+          xcode-project use-profiles --project JOMONMeta.xcodeproj --archive-method app-store --custom-export-options '{"manageAppVersionAndBuildNumber":false}'
+      - name: Build and validate a signed IPA
+        script: |
+          set -eu
+          cd ios-app
+          XCARGS="$(python3 tools/verify_testflight.py --xcargs)"
+          xcode-project build-ipa --project JOMONMeta.xcodeproj --scheme JOMONMeta --config Release --ipa-directory build/testflight --archive-xcargs "$XCARGS"
+          set -- build/testflight/*.ipa
+          [ "$#" -eq 1 ] && [ -f "$1" ]
+          python3 tools/verify_testflight.py --ipa "$1"
+    artifacts:
+      - ios-app/build/testflight/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

@@ -6,9 +6,9 @@ import {
   debugLog,
   addSpeakerIndicator,
   removeSpeakerIndicator
-} from './utils.js';
+} from './utils.js?v=avatars-9';
 
-import { setHostAuthResult } from './settings.js';
+import { setHostAuthResult } from './settings.js?v=avatars-9';
 import { isIOSStaging, applyRemoteAudioPolicy, setIncomingMute } from './room-safety.js';
 import { mountModeration } from './moderation-ui.js';
 let moderationReceiver = null;
@@ -148,6 +148,7 @@ let callbacks = {
   onKicked: null,
   remoteAvatars: null,
   onInitMin: null,
+  onRoomInitialized: null,
   onAuthOk: null,
   onAuthNg: null,
   onSecretModeChanged: null,
@@ -725,6 +726,7 @@ function handleServerMessage(data) {
         if (callbacks.onPinnedComment) callbacks.onPinnedComment(pinnedComment);
       }
 
+      if (callbacks.onRoomInitialized) callbacks.onRoomInitialized();
       checkAndShowAudioOverlay();
 
       break;

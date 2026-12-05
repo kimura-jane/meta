@@ -4,7 +4,7 @@
 ## Mac / Codemagic
 - Codemagicでこのブランチを選び、まず **JOMON Meta iOS simulator checks (no submission)** を実行。iOS 15以上、Xcode 27.2で構成。Macなら `cd ios-app && xcodegen generate`。
 - ステージング会場、運営が決めたプライバシー・サポートの公開URLを `META_ROOM_URL`、`META_PRIVACY_URL`、`META_SUPPORT_URL` に設定。空の会場URLから現行公開会場に接続することはない。
-- **JOMON Meta unsigned archive preflight (no submission)** には正規の `APP_BUNDLE_ID` と `APPLE_TEAM_ID` が必要。署名なしアーカイブの検査で、App Store Connectに送る署名入りIPAの代わりではない。提出や配信は自動化していない。
+- **JOMON Meta unsigned archive preflight (no submission)** には正規の `APP_BUNDLE_ID` と `APPLE_TEAM_ID` が必要。署名なしアーカイブの検査で、App Store Connectに送る署名入りIPAの代わりではない。提出や配信は自動化していない。手動アップロード専用の **JOMON Meta TestFlight (upload only)** と必要な設定・文言は [初回テスト配布ガイド](release/README.md)。
 
 ## 招待制会場と音声（未デプロイ）
 1. 公開版と別のPartyKitプロジェクトを使う。`IOS_STAGING_INVITE_ONLY=1` を有効にし、`IOS_INVITES_JSON` に配列として、招待者ごとのランダムなID、招待秘密文字列のSHA-256、表示名、権限、重複しないAgora UIDを設定する。対象の1人を `host`、身内は `member`。例の生成は `node ios-app/tools/make_invite.mjs 12345678 member 表示名` 。表示される招待コードは対象者だけに渡し、リポジトリや設定JSONには保存しない。JSONにはデータ行のみを追加する。必要ならIDとUIDを保ちながら秘密を更新し、使用中セッションを止めて反映する。旧版の共通パスワードにはフォールバックしない。

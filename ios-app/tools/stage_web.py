@@ -17,7 +17,7 @@ def prepare(destination: Path, host: str, room: str, audio_channel: str) -> None
     if destination.exists():
         raise ValueError("output directory must not exist; existing files will never be overwritten")
     (destination / "js").mkdir(parents=True)
-    for name in ("index.html", "style.css", "IMG_3206.jpeg"):
+    for name in ("index.html", "style.css", "IMG_3206.jpeg", "ogp_meta_1200x630.jpg"):
         shutil.copy2(ROOT / name, destination / name)
     html = destination / "index.html"
     text = html.read_text(encoding="utf-8")
@@ -26,6 +26,8 @@ def prepare(destination: Path, host: str, room: str, audio_channel: str) -> None
                 'aria-pressed="false">聞こえる音：オン</button> '
                 '<button type="button" id="ios-chat-reset" hidden>チャットの非表示を解除</button></div><div id="ios-moderation"></div>')
     text = text.replace('<div id="chat-messages"></div>', controls + '<div id="chat-messages"></div>', 1)
+    text = re.sub(r'    <meta property="og:url"[^>]+>\n', '', text)
+    text = text.replace('https://raw.githubusercontent.com/kimura-jane/meta/main/', './')
     html.write_text(text, encoding="utf-8")
     css = destination / "style.css"
     with css.open("a", encoding="utf-8") as file:

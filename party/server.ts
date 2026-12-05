@@ -61,7 +61,6 @@ export class MetaRoom extends Server<Env> {
   authFail = new Map<string, { count: number; until: number }>();
   connectionIPs = new Map<string, string>();
   ipFailures = new Map<string, { count: number; until: number }>();
-  lastPosition = new Map<string, number>();
 
   private isAuthLimited(id: string): boolean {
     const now = Date.now();
@@ -251,7 +250,6 @@ export class MetaRoom extends Server<Env> {
     this.hosts.delete(conn.id);
     this.authFail.delete(conn.id);
     this.connectionIPs.delete(conn.id);
-    this.lastPosition.delete(conn.id);
 
     if (user) {
       this.broadcastAllowed({
@@ -355,7 +353,7 @@ export class MetaRoom extends Server<Env> {
   // ハンドラー: 初期化リクエスト
   // --------------------------------------------
   handleRequestInit(conn: Connection, data: any) {
-    const userName = data.userName || "ゲスト";
+    const userName = typeof data.userName === 'string' ? data.userName.slice(0, 60) : 'ゲスト';
 
     if (this.secretMode && !this.isAuthed(conn.id)) {
       this.sendInitMin(conn);
@@ -414,8 +412,7 @@ export class MetaRoom extends Server<Env> {
 
       console.log(`[Server] 主催者認証成功: ${conn.id}`);
 
-      const url = new URL("https://dummy.com");
-      const userName = this.users.get(conn.id)?.name || "主催者";
+        const userName = this.users.get(conn.id)?.name || "主催者";
       this.completeJoin(conn, userName);
 
     } else {
@@ -526,9 +523,6 @@ export class MetaRoom extends Server<Env> {
   handlePosition(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
     if (![data.x, data.y, data.z].every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100)) return;
-    const now = Date.now();
-    if (now - (this.lastPosition.get(conn.id) || 0) < 45) return;
-    this.lastPosition.set(conn.id, now);
 
     const user = this.users.get(conn.id);
     if (user) {
@@ -571,6 +565,7 @@ export class MetaRoom extends Server<Env> {
     if (!this.canAccessContent(conn.id)) return;
 
     const user = this.users.get(conn.id);
+    if (typeof data.name !== 'string' || data.name.length > 60) return;
     if (user) {
       user.name = data.name || user.name;
     }
@@ -602,10 +597,11 @@ export class MetaRoom extends Server<Env> {
   handleChat(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
+    if (typeof data.message !== 'string' || data.message.length > 2000) return;
     this.broadcastAllowed({
       type: "chat",
       senderId: conn.id,
-      name: data.name,
+      name: this.users.get(conn.id)?.name || 'ゲスト',
       message: data.message
     });
   }
@@ -888,6 +884,11 @@ export default {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket required', { status: 426 });
     const origin = request.headers.get('Origin');
     if (origin !== 'https://kimura-jane.github.io') return new Response('Forbidden', { status: 403 });
-    return (await routePartykitRequest(request, env)) ?? new Response('Not Found', { status: 404 });
+    // Never allow a client to select another participant's connection ID.
+    url.searchParams.delete('_pk');
+    const headers = new Headers(request.headers);
+    for (const key of [...headers.keys()]) if (key.startsWith('x-partykit-')) headers.delete(key);
+    const cleanRequest = new Request(url, { method: request.method, headers });
+    return (await routePartykitRequest(cleanRequest, env)) ?? new Response('Not Found', { status: 404 });
   }
 } satisfies ExportedHandler<Env>;

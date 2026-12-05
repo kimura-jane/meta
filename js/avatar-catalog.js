@@ -1,14 +1,14 @@
-import { DOGU_ID, DOGU_URL } from './dogu-avatar.js?v=avatars-4';
+import { DOGU_ID, DOGU_URL } from './dogu-avatar.js?v=avatars-5';
 
 const base = 'https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
 const specs = [
   ['12444.png', 'テリア（大きめ）', 'terrier', {fur:0x946436, back:0x4f4030, chibi:true}],
   ['12555.png', 'テリア（すらっと）', 'terrier', {fur:0xa47546, back:0x58493a}],
-  ['IMG_1677.png', '緑のパーカー', 'person', {skin:0xf1c7aa, hair:0x762db1, shirt:0x56b617, pants:0x242225, shoes:0xe8e8dc, style:'hoodie'}],
+  ['IMG_1677.png', '緑のパーカー', 'person', {skin:0xf1c7aa, hair:0x762db1, shirt:0x56b617, pants:0x242225, shoes:0xe8e8dc, style:'hoodie', tailored:'green'}],
   ['IMG_1861.png', '銀髪のパンダフード', 'person', {skin:0xffd0c9, hair:0xc4b9d6, shirt:0xded6f1, pants:0x31283e, shoes:0x31283e, style:'panda', cute:true}],
   ['IMG_1889.png', '白いパンダパーカー', 'person', {skin:0xf2ceb8, hair:0xbebcc2, shirt:0xeeede5, pants:0x28262a, shoes:0xeeede5, style:'panda'}],
-  ['IMG_2958.png', '白いドレス', 'person', {skin:0xf1c7aa, hair:0x211e23, shirt:0xf2e8d0, pants:0xf2e8d0, shoes:0xd1b899, style:'dress'}],
-  ['IMG_3264.png', '青ユニフォームとサングラス', 'person', {skin:0x84513d, hair:0x261e27, shirt:0x1249ae, pants:0x1647a4, socks:0xb52039, shoes:0xc12940, style:'sport', accent:0xe23c57, pattern:'fleck', glasses:true}],
+  ['IMG_2958.png', '白いドレス', 'person', {skin:0xf1c7aa, hair:0x211e23, shirt:0xf2e8d0, pants:0xf2e8d0, shoes:0xd1b899, style:'dress', tailored:'gown'}],
+  ['IMG_3264.png', '青ユニフォームとサングラス', 'person', {skin:0x84513d, hair:0x261e27, shirt:0x1249ae, pants:0x1647a4, socks:0xb52039, shoes:0xc12940, style:'sport', accent:0xe23c57, pattern:'fleck', glasses:true, tailored:'cobalt'}],
   ['IMG_3267.png', '赤いユニフォーム 10', 'person', {skin:0x59362a, hair:0x2a2120, shirt:0xa4182b, pants:0x202124, socks:0x222024, shoes:0x7b4c38, style:'sport', accent:0xfbc264, number:10, buzz:true}],
   ['IMG_3269.png', 'ロケットと黄色のヒーロー', 'rocket', {}],
   ['IMG_3325.png', 'ネイビーのスーツ（腕を広げる）', 'person', {skin:0xdca98c, hair:0x3e3230, shirt:0x262637, pants:0x303045, shoes:0x211d1e, style:'suit', accent:0xc5a58d, pose:'open', glasses:true}],
@@ -20,7 +20,7 @@ const specs = [
   ['IMG_3898.png', '緑髪のサッカー選手', 'person', {skin:0xe3a886, hair:0x6bbe53, shirt:0x752abf, pants:0xdfedee, socks:0xecf2dc, shoes:0x33b3b2, style:'sport', accent:0x2be2dc, pattern:'bands', ball:true, cute:true, twin:true}],
   ['IMG_3899.png', '紺ユニフォーム 10', 'person', {skin:0xd4a68c, hair:0x553b2b, shirt:0x1c2c48, pants:0x1a2844, socks:0x202d4c, shoes:0x49b3ba, style:'sport', accent:0xec4866, number:10, ball:true, pony:true}],
   ['IMG_3900.png', '青迷彩ユニフォーム', 'person', {skin:0xe1ad8e, hair:0x45332b, shirt:0x2364ba, pants:0x183856, socks:0x2598dc, shoes:0xece7de, style:'sport', accent:0x5cbaec, pattern:'fleck', ball:true, long:true}],
-  ['IMG_3901.png', '青白ストライプの選手', 'person', {skin:0xdaab88, hair:0x28252a, shirt:0x1654b1, pants:0x1951a0, socks:0xf4f0e3, shoes:0xe4e8f1, style:'sport', accent:0xf5efea, pattern:'stripes', ball:true}],
+  ['IMG_3901.png', '青白ストライプの選手', 'person', {skin:0xdaab88, hair:0x28252a, shirt:0x1654b1, pants:0x1951a0, socks:0xf4f0e3, shoes:0xe4e8f1, style:'sport', accent:0xf5efea, pattern:'stripes', ball:true, tailored:'striped'}],
   ['IMG_3902.jpeg', 'ピンクのドットキャラ', 'pixel', {}]
 ];
 

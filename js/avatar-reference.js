@@ -23,7 +23,7 @@ const detailRects = {
   IMG_3902: { face:[.112,.071,.886,.569], coat:[.196,.593,.81,.782] }
 };
 
-function mapProjected(T, mesh, texture, rect, strength) {
+function mapProjected(T, mesh, texture, rect, strength, boost) {
   const [l,t,r,b] = rect;
   const g = mesh.geometry.clone();
   g.computeBoundingBox();
@@ -46,16 +46,21 @@ function mapProjected(T, mesh, texture, rect, strength) {
   mat.customProgramCacheKey=()=> 'avatar-reference-projection';
   mat.onBeforeCompile= shader => {
     shader.uniforms.referenceStrength={value:strength};
+    shader.uniforms.referenceBoost={value:boost};
     shader.vertexShader=shader.vertexShader
       .replace('#include <common>','#include <common>\nattribute vec2 referenceUv; varying vec2 vRefArea; varying float vRefFront;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvRefArea = referenceUv; vRefFront = normal.z;');
     shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nvarying vec2 vRefArea; varying float vRefFront; uniform float referenceStrength;')
+      .replace('#include <common>','#include <common>\nvarying vec2 vRefArea; varying float vRefFront; uniform float referenceStrength; uniform float referenceBoost;')
       .replace('#include <map_fragment>',`
         vec4 referenceColor = texture2D(map, vMapUv);
         float edge = min(min(vRefArea.x, 1.0 - vRefArea.x), min(vRefArea.y, 1.0 - vRefArea.y));
         float blend = smoothstep(0.12, 0.62, vRefFront) * smoothstep(0.035, 0.18, edge);
-        diffuseColor.rgb = mix(diffuseColor.rgb, referenceColor.rgb, blend * referenceColor.a * referenceStrength);
+        float referenceMask = blend * referenceColor.a * referenceStrength;
+        diffuseColor.rgb = mix(diffuseColor.rgb, referenceColor.rgb, referenceMask);
+      `).replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, referenceColor.rgb * referenceBoost, referenceMask * step(0.01,referenceBoost));
       `);
   };
   mesh.geometry=g;
@@ -93,7 +98,8 @@ export function addAvatarReference(T, model, choice, surfaces, hide) {
     for(const [key,rect] of Object.entries(rects)) {
       if(!surfaces[key]) continue;
       const strength = choice.kind === 'terrier' ? .59 : key === 'coat' ? .90 : choice.kind === 'person' ? .55 : .98;
-      cleanup.push(mapProjected(T,surfaces[key],tex,rect,strength));
+      const boost=choice.config?.tailored ? (key==='coat' ? .68 : .36) : 0;
+      cleanup.push(mapProjected(T,surfaces[key],tex,rect,strength,boost));
       for(const part of hide[key]||[]) part.visible=false;
     }
     model.userData.referenceReady=true;

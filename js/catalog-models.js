@@ -1,5 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-4';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-4';
+import { createDogu } from './dogu-avatar.js?v=avatars-5';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-5';
 
 export function createCatalogModel(T, choice) {
   if (choice.kind==='dogu') {
@@ -63,17 +63,138 @@ export function createCatalogModel(T, choice) {
       }
     });
   }
+  function contour(parent,color,rings,depth,z=0) {
+    const g=new T.LatheGeometry(rings.map(([radius,y])=>new T.Vector2(radius,y)),24);
+    extras.push(g);
+    return mesh(parent,color,0,0,z,1,1,depth,g);
+  }
+  function section(parent,color,from,to,width,depth) {
+    const a=new T.Vector3(...from),b=new T.Vector3(...to);
+    const center=a.clone().lerp(b,.5);
+    const m=mesh(parent,color,center.x,center.y,center.z,width,a.distanceTo(b)*.5+width*.48,depth);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());
+    return m;
+  }
+  function tailoredGarment(c, style) {
+    if(style==='gown') {
+      // Fitted bodice, exposed collarbone and a long skirt with shallow pleats.
+      mesh(root,c.skin,0,1.375,.01,.205,.17,.097);
+      ref('coat',contour(root,c.shirt,[[0,.895],[.119,.9],[.143,1.10],[.17,1.24],[.189,1.34],[.128,1.39],[0,1.39]],.625,.006));
+      const skirt=contour(root,0xefe2ca,[[0,.038],[.27,.038],[.257,.096],[.218,.3],[.205,.59],[.195,.74],[.145,.96],[.142,1.08],[0,1.08]],.72);
+      const p=skirt.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i),y=p.getY(i);
+        const angle=Math.atan2(z,x);
+        const fold=1+(.027+.048*Math.max(0,1-y*1.1))*Math.cos(angle*11)+.023*Math.cos(angle*7);
+        p.setXYZ(i,x*fold,y+(y<.10&&Math.hypot(x,z)>.16?.016*Math.sin(angle*6):0),z*fold);
+      }
+      skirt.geometry.computeVertexNormals();
+      for(const side of [-1,1]){
+        const strap=mesh(root,0xf2ead9,side*.133,1.402,.079,.036,.09,.026);
+        strap.rotation.z=side*.35;
+      }
+      return;
+    }
+    const width=style==='green'?.86:style==='striped'?1.08:1.01;
+    const shirt=contour(root,c.shirt,[[0,.87],[.183,.889],[.191,1.018],[.222,1.23],[.228,1.375],[.179,1.44],[.09,1.47],[0,1.47]],.71);
+    shirt.scale.x=width;
+    ref('coat',shirt);
+    const collar=mesh(root,style==='green'?0x249e0d:style==='cobalt'?0xc23356:0xf0ece0,0,1.465,.021,.103,.05,.085,'tube');
+    collar.rotation.x=.06;
+  }
+  function tailoredHair(c,style,hy,hd) {
+    if(style==='cobalt') {
+      for(const [x,y,z,sz] of [[-.15,1.92,.018,.065],[.13,1.95,.009,.067],[.023,2.044,-.027,.083],[-.10,1.98,-.047,.051]]){
+        mesh(root,0x201d24,x,y,z,sz,sz*.94,sz*.94,'poly');
+      }
+      mesh(root,0x51454c,0,hy+hd*.52,.06,hd*.94,.029,hd*.58);
+      return;
+    }
+    if(style==='gown') {
+      for(const side of [-1,1]){
+        section(root,0x17171e,[side*.101,1.84,.07],[side*.19,1.56,.073],.062,.082);
+        section(root,0x1e1b21,[side*.177,1.69,-.02],[side*.174,1.37,.045],.077,.072);
+        section(root,0x221e23,[side*.145,1.56,-.075],[side*.188,1.28,-.024],.059,.063);
+      }
+    }
+    mesh(root,c.hair,0,hy+hd*.61,hd*.245,hd*.97,hd*.59,hd*.72);
+    const colors=style==='green'?[0x9a38d0,0x7430ac,0x571b84]:[0x252229,0x332d31,0x1b1b20];
+    for(let i=0;i<5;i++) {
+      const x=(i-2)*hd*.354;
+      const end=[x+hd*(style==='striped'?.18:-.10),hy+hd*(.57-(i%3)*.13),hd*.78];
+      section(root,colors[i%colors.length],[x*.65,hy+hd*(1.03+(i%2)*.10),hd*.17],end,hd*.20,hd*.20);
+    }
+  }
+  function tailoredLegs(c,style) {
+    for(const side of [-1,1]){
+      const leg=joint(side*(style==='green'?.112:.125),.855);
+      if(style==='green') {
+        section(leg,0x29282a,[0,-.055,0],[side*.012,-.37,.025],.106,.106);
+        section(leg,0x353438,[side*.012,-.36,.025],[side*.018,-.719,.005],.087,.095);
+        mesh(leg,0x403d3e,side*.071,-.272,.053,.038,.103,.059,'poly');
+        mesh(leg,0x272629,side*.014,-.451,.075,.075,.047,.029);
+      } else {
+        section(leg,c.pants,[0,-.045,0],[side*.021,-.294,.005],.112,.105);
+        mesh(leg,style==='cobalt'?0xe63258:0xcfdae7,side*.021,-.29,.01,.109,.027,.103,'tube');
+        section(leg,c.skin,[side*.021,-.284,.005],[side*.036,-.5,.028],.081,.081);
+        section(leg,c.socks,[side*.026,-.46,.014],[side*.039,-.748,.008],.078,.083);
+        mesh(leg,style==='cobalt'?0x163db4:0xffffff,side*.026,-.475,.013,.078,.025,.084,'tube');
+        if(style==='striped'&&side===1) {
+          for(const x of [.001,.056]){
+            const ink=0xf5f4e9;
+            mesh(leg,ink,x,-.18,.102,.022,.008,.007,'block');
+            mesh(leg,ink,x+.016,-.205,.103,.007,.020,.007,'block');
+            mesh(leg,ink,x,-.229,.102,.022,.008,.007,'block');
+            mesh(leg,ink,x-.016,-.251,.102,.007,.017,.007,'block');
+            mesh(leg,ink,x,-.272,.101,.023,.007,.007,'block');
+          }
+        }
+      }
+      const sneaker=style==='green'?0xe3e8dd:style==='cobalt'?0x9e2836:0x252d48;
+      mesh(leg,sneaker,side*.022,-.774,.063,.101,.066,.165);
+      mesh(leg,style==='green'?0xffffff:0xb3b9c2,side*.022,-.823,.078,.102,.027,.161);
+      const lace=mesh(leg,style==='green'?0x8ccc36:0xe8e4db,side*.022,-.72,.081,.062,.013,.048);
+      lace.rotation.x=-.19;
+      parts.legs.push(leg);parts.strideSign.push(-side);
+    }
+  }
+  function tailoredArms(c,style) {
+    for(const side of [-1,1]){
+      const arm=joint(side*(style==='green'?.173:.216),1.384);
+      // Authored elbow bends keep the reference silhouettes in the idle pose.
+      const elbow=[side*.071,-.265,.01];
+      let hand=[side*.068,-.51,.028];
+      if(style==='gown') hand=[-side*.105,-.105,.168];
+      if(style==='green') hand=[-side*.057,-.48,.118];
+      if(style==='cobalt'&&side<0) hand=[.16,.239,.134];
+      const shoulder=[0,-.01,0];
+      const cuff=shoulder.map((x,i)=>x+(elbow[i]-x)*(style==='green'?1:.55));
+      section(arm,c.shirt,shoulder,cuff,style==='green'?.092:.086,.084);
+      if(style==='gown'){
+        for(let j=0;j<4;j++)mesh(arm,j%2?0xeadbc3:0xf8eed8,side*.05,-.11-j*.028,.03+Math.cos(j)*.046,.073,.052,.044);
+      }
+      if(style!=='green'&&style!=='gown')mesh(arm,style==='striped'?0xe7eae4:0xda335a,cuff[0],cuff[1],cuff[2],.082,.027,.076,'tube');
+      section(arm,style==='green'?c.shirt:c.skin,cuff,elbow,.063,.069);
+      section(arm,style==='green'?c.shirt:c.skin,elbow,hand,.052,.063);
+      mesh(arm,c.skin,...hand,.049,.071,.041);
+      parts.arms.push(arm);
+    }
+  }
   function person(c) {
-    const hd=c.cute ? .246 : .177, hy=c.cute ? 1.70 : 1.727;
+    const style=c.tailored;
+    const hd=c.cute ? .246 : style==='gown' ? .159 : style==='green' ? .159 : style==='striped' ? .168 : .177;
+    const hy=c.cute ? 1.70 : 1.727;
     const sport=c.style==='sport', skirt=c.style==='panda'||c.style==='dress';
-    ref('coat',mesh(root,c.shirt,0,1.18,0,.235,.31,.173));
-    mesh(root,c.pants,0,.89,0,.212,.141,.147);
+    if(style) tailoredGarment(c,style);
+    else ref('coat',mesh(root,c.shirt,0,1.18,0,.235,.31,.173));
+    if(style!=='gown') mesh(root,c.pants,0,.89,0,style==='green'?.169:.212,.141,.147);
     mesh(root,c.skin,0,1.51,0,.083,.105,.082,'tube');
     mesh(root,c.skin,0,hy,.027,hd,hd*1.15,hd*.80);
     mesh(root,c.hair,0,hy+hd*.29,-.021,hd*1.035,hd*(c.buzz ? .66 : .90),hd*.88);
     // Keep the front of the face uncovered while preserving the hair silhouette.
     ref('face',mesh(root,c.skin,0,hy-.033,hd*.37,hd*.83,hd*.86,hd*.65));
-    if (!c.buzz) {
+    if (style) tailoredHair(c,style,hy,hd);
+    else if (!c.buzz) {
       const fringe=mesh(root,c.hair,hd*.16,hy+hd*.73,hd*.51,hd*.89,hd*.36,hd*.43);
       fringe.rotation.z=-.21;
     }
@@ -101,7 +222,7 @@ export function createCatalogModel(T, choice) {
     feature('faceMouth',c.skin < 0xa06050 ? 0x321b22 : 0x774349,0,hy-hd*.55,hd*.997,hd*.213,hd*.048,hd*.043);
     for(const s of [-1,1]){
       mesh(root,c.skin,s*hd*.96,hy-.016,0,.033,.057,.034);
-      if (c.long||c.style==='panda'||c.style==='dress') {
+      if (c.long||c.style==='panda'||(c.style==='dress'&&!style)) {
         const t=mesh(root,c.hair,s*hd*.83,1.47,-.055,.096,.32,.105);
         t.rotation.z = s*.19;
       }
@@ -145,15 +266,19 @@ export function createCatalogModel(T, choice) {
       if(c.number) digits(c.number,c.style==='sport'&&c.accent===0xec4866?white:c.accent);
     }
     replaceParts.coat=root.children.slice(markStart).filter(m=>m.position.z>=.13 && m.position.y<=1.50);
-    tinyLegs(c.pants,c.shoes,.86,.118);
+    if(style){
+      if(style==='gown') tinyLegs(c.pants,c.shoes,.74,.092);
+      else tailoredLegs(c,style);
+      tailoredArms(c,style);
+    } else tinyLegs(c.pants,c.shoes,.86,.118);
     for(const leg of parts.legs){
-      if(sport){
+      if(sport&&!style){
         mesh(leg,c.skin,0,-.37,0,.092,.15,.104);
         mesh(leg,c.socks,0,-.62,0,.089,.15,.1,'tube');
         mesh(leg,c.pants,0,-.166,0,.108,.192,.116,'block');
       }
     }
-    if(skirt) {
+    if(skirt&&!style) {
       const length=c.style === 'dress' ? .48 : .21;
       const gown=new T.CylinderGeometry(.21,.37,length*2,14,1);
       extras.push(gown);
@@ -162,7 +287,7 @@ export function createCatalogModel(T, choice) {
         for(let i=0;i<12;i++){const angle=i*Math.PI/6;mesh(root,white,Math.cos(angle)*.347,.64,Math.sin(angle)*.256,.024,.024,.018);}
       }
     }
-    for(const s of [-1,1]){
+    if(!style) for(const s of [-1,1]){
       const arm=joint(s*.219,1.39);
       arm.rotation.z=s*(c.pose==='open'?1.31:c.pose==='wave'&&s<0?2.05:c.style === 'dress' ? .29 : .16);
       mesh(arm,c.shirt,0,-.14,0,.087,.182,.092);

@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=avatars-9';
 
-import { setHostAuthResult } from './settings.js?v=password-20261205';
+import { setHostAuthResult } from './settings.js?v=host-feedback-20261205';
 
 // --------------------------------------------
 // 設定

@@ -19,7 +19,7 @@
     <meta name="twitter:description" content="メタバース空間でライブ体験">
     <meta name="twitter:image" content="https://raw.githubusercontent.com/kimura-jane/meta/main/ogp_meta_1200x630.jpg">
     
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=ui-20261205">
 </head>
 <body>
     <!-- 3D描画エリア -->
@@ -46,7 +46,7 @@
 
         <!-- 右上: スピーカーコントロール（登壇時のみ表示） -->
         <div id="speaker-controls" class="hidden">
-            <button id="mic-toggle-btn">🎙️ マイク ON</button>
+            <button id="mic-toggle-btn">マイク ON</button>
             <button id="leave-stage-btn">降壇する</button>
         </div>
 
@@ -56,26 +56,26 @@
             <div id="pinned-comment" class="hidden">
                 <div id="pinned-comment-content">
                     <div id="pinned-comment-text"></div>
-                    <button id="unpin-btn">×</button>
+                    <button id="unpin-btn" aria-label="固定を解除">×</button>
                 </div>
             </div>
             <!-- チャットメッセージ -->
             <div id="chat-messages"></div>
             <!-- チャット入力フォーム（送信ボタン内包） -->
             <form id="chat-form">
-                <input type="text" id="chat-input" placeholder="メッセージ..." autocomplete="off">
+                <input type="text" id="chat-input" aria-label="チャットメッセージ" placeholder="メッセージ" autocomplete="off">
                 <button type="submit" id="chat-submit">送信</button>
             </form>
         </div>
 
         <!-- ペンライト色選択パネル -->
         <div id="penlight-colors" class="hidden">
-            <button class="color-btn" type="button" data-color="#ff0000" style="background:#ff0000"></button>
-            <button class="color-btn" type="button" data-color="#ff00ff" style="background:#ff00ff"></button>
-            <button class="color-btn" type="button" data-color="#00ffff" style="background:#00ffff"></button>
-            <button class="color-btn" type="button" data-color="#00ff00" style="background:#00ff00"></button>
-            <button class="color-btn" type="button" data-color="#ffff00" style="background:#ffff00"></button>
-            <button class="color-btn" type="button" data-color="#ffffff" style="background:#ffffff"></button>
+            <button class="color-btn" type="button" data-color="#ff0000" aria-label="赤" style="background:#ff0000"></button>
+            <button class="color-btn" type="button" data-color="#ff00ff" aria-label="ピンク" style="background:#ff00ff"></button>
+            <button class="color-btn" type="button" data-color="#00ffff" aria-label="水色" style="background:#00ffff"></button>
+            <button class="color-btn" type="button" data-color="#00ff00" aria-label="緑" style="background:#00ff00"></button>
+            <button class="color-btn" type="button" data-color="#ffff00" aria-label="黄色" style="background:#ffff00"></button>
+            <button class="color-btn" type="button" data-color="#ffffff" aria-label="白" style="background:#ffffff"></button>
         </div>
 
         <!-- 絵文字選択パネル -->
@@ -96,9 +96,9 @@
 
         <!-- アクションボタン（ジョイスティックの下に横一列） -->
         <div id="action-buttons">
-            <button id="otagei-btn" class="action-btn">🙌</button>
-            <button id="penlight-btn" class="action-btn">🔦</button>
-            <button id="emoji-btn" class="action-btn">🎉</button>
+            <button type="button" id="otagei-btn" class="action-btn" aria-label="オタ芸" title="オタ芸"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M4 5l2 2m14-2-2 2M9 9l-5 4 3 2 3-2v7m4-11 6 4-3 2-3-2v7"/><circle cx="12" cy="8" r="2"/></svg></button>
+            <button type="button" id="penlight-btn" class="action-btn" aria-label="ペンライト（長押しで色を変更）" title="ペンライト（長押しで色を変更）"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="2"/><path d="M10 14v6a2 2 0 0 0 4 0v-6M6 4 4 2m14 2 2-2"/></svg></button>
+            <button type="button" id="emoji-btn" class="action-btn" aria-label="リアクション" title="リアクション"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg></button>
         </div>
     </div>
 
@@ -108,7 +108,7 @@
     <!-- 音声視聴オーバーレイ（最初は非表示、登壇者がいる時だけ表示） -->
     <div id="audio-unlock-overlay">
         <div class="audio-unlock-content">
-            <div class="audio-unlock-icon">🎙️</div>
+            <div class="audio-unlock-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg></div>
             <div class="audio-unlock-title">配信中</div>
             <div class="audio-unlock-text">タップして視聴</div>
         </div>
@@ -121,6 +121,6 @@
     <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     
     <!-- メインスクリプト -->
-    <script type="module" src="js/main.js?v=avatars-9"></script>
+    <script type="module" src="js/main.js?v=ui-20261205"></script>
 </body>
 </html>

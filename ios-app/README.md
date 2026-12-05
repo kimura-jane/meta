@@ -1,12 +1,12 @@
 # 竪穴式生住居 iOS
-既存の3D会場・Agora Web SDKを使うiPhoneアプリの開発ブランチ。オフラインで使える回転式3D見取り図、ネイティブの入口、退出・再接続、同一HTTPSサイトのメイン画面だけに制限したマイク許可、入室ごとにオフで始まるマイクスイッチを含む。公開中のWeb、PartyKit、Agora設定は未変更。公開アプリでも会場自体は招待制とする。
+既存の3D会場・Agora Web SDKを使うiPhoneアプリの開発ブランチ。オフラインで使える回転式3D見取り図、ネイティブの入口、退出・再接続、同一HTTPSサイトのメイン画面だけに制限したマイク許可、入室ごとにオフで始まるマイクスイッチを含む。公開中のWeb、PartyKit、Agora設定は未変更。初回の内部TestFlightは既存の公開会場を使い、通常入室にコードは不要。テスターへの配布制限と会場への入室制限は別です。
 
 ## Mac / Codemagic
 - Codemagicでこのブランチを選び、まず **JOMON Meta iOS simulator checks (no submission)** を実行。iOS 15以上、Xcode 27.2で構成。Macなら `cd ios-app && xcodegen generate`。
-- ステージング会場、運営が決めたプライバシー・サポートの公開URLを `META_ROOM_URL`、`META_PRIVACY_URL`、`META_SUPPORT_URL` に設定。空の会場URLから現行公開会場に接続することはない。
+- TestFlightへの手動アップロード用ワークフローは、既存の公開会場と公式のプライバシー・サポートURLを設定済みです。公開会場の許可はこのアップロード用ワークフローの指定URLだけに限ります。
 - **JOMON Meta unsigned archive preflight (no submission)** には正規の `APP_BUNDLE_ID` と `APPLE_TEAM_ID` が必要。署名なしアーカイブの検査で、App Store Connectに送る署名入りIPAの代わりではない。提出や配信は自動化していない。手動アップロード専用の **JOMON Meta TestFlight (upload only)** と必要な設定・文言は [初回テスト配布ガイド](release/README.md)。
 
-## 招待制会場と音声（未デプロイ）
+## 旧計画：招待制の別会場（未デプロイ・今回のTestFlightでは使用しない）
 1. 公開版と別のPartyKitプロジェクトを使う。`IOS_STAGING_INVITE_ONLY=1` を有効にし、`IOS_INVITES_JSON` に配列として、招待者ごとのランダムなID、招待秘密文字列のSHA-256、表示名、権限、重複しないAgora UIDを設定する。対象の1人を `host`、身内は `member`。例の生成は `node ios-app/tools/make_invite.mjs 12345678 member 表示名` 。表示される招待コードは対象者だけに渡し、リポジトリや設定JSONには保存しない。JSONにはデータ行のみを追加する。必要ならIDとUIDを保ちながら秘密を更新し、使用中セッションを止めて反映する。旧版の共通パスワードにはフォールバックしない。
 2. 管理者が日本語を含む拒否語を検討し、`IOS_CHAT_FILTER_TERMS` にカンマ区切りで設定。未設定なら起動後の接続を拒否する。検査は正規化・拒否語・URL・制御文字・文字数に限定したルールで、音声の自動文字起こしや網羅的な分類はしない。表示名は招待名簿で管理し、会場で変更できない。
 3. AgoraプロバイダとWeb SDKは維持する。既存公開ルームへの影響を避けるため、Agoraの専用審査・ステージングプロジェクトを用意し、App CertificateとCo-host認証が実際に有効か確認する。確認済みの場合のみ、HTTPSで配備する声トークン発行サービス（`ios-app/voice-issuer`）に `AGORA_COHOST_AUTH_VERIFIED=1`、`AGORA_APP_ID`、`AGORA_APP_CERTIFICATE` を設定。PartyKitとの間だけで共有するランダムな `IOS_VOICE_ISSUER_SECRET` は32文字以上。どの秘密もブラウザー、ビルド出力、ログ、リポジトリへ公開しない。

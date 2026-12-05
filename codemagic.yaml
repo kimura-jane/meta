@@ -66,6 +66,10 @@ workflows:
       # Register this identifier before building; use the same ID in App Store Connect.
       vars:
         APP_BUNDLE_ID: com.tateana.app
+        META_ALLOW_PUBLIC_TESTFLIGHT_ROOM: "1"
+        META_ROOM_URL: https://kimura-jane.github.io/meta/
+        META_PRIVACY_URL: https://jomonkusama.com/tateana/privacy/
+        META_SUPPORT_URL: https://jomonkusama.com/tateana/support/
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.tateana.app

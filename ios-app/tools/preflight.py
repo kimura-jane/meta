@@ -5,6 +5,7 @@ import os
 import re
 from urllib.parse import urlsplit
 
+APPROVED_TESTFLIGHT_ROOM = "https://kimura-jane.github.io/meta/"
 LIVE_WEB_HOSTS = {"meta-bf3.pages.dev", "kimura-jane.github.io"}
 EXAMPLE_DOMAINS = {"example.com", "example.org", "example.net", "invalid", "localhost"}
 
@@ -36,7 +37,10 @@ def hostname(url: str, label: str, release: bool) -> str:
 
 def check(release: bool) -> None:
     room = hostname(os.getenv("META_ROOM_URL", ""), "META_ROOM_URL", release)
-    if room in LIVE_WEB_HOSTS:
+    if room in LIVE_WEB_HOSTS and not (
+        release and os.getenv("META_ALLOW_PUBLIC_TESTFLIGHT_ROOM") == "1"
+        and os.getenv("META_ROOM_URL") == APPROVED_TESTFLIGHT_ROOM
+    ):
         raise ValueError("META_ROOM_URL: do not connect the iOS draft to the current public room")
     for key in ("META_PRIVACY_URL", "META_SUPPORT_URL"):
         hostname(os.getenv(key, ""), key, release)

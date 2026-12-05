@@ -13,6 +13,24 @@ class TestBuildPolicy(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "current public room"):
                 check(release=False)
 
+    def test_testflight_can_allow_only_the_exact_public_venue(self):
+        env = {
+            "META_ALLOW_PUBLIC_TESTFLIGHT_ROOM": "1",
+            "META_ROOM_URL": "https://kimura-jane.github.io/meta/",
+            "META_PRIVACY_URL": "https://jomonkusama.com/tateana/privacy/",
+            "META_SUPPORT_URL": "https://jomonkusama.com/tateana/support/",
+            "APP_BUNDLE_ID": "com.tateana.app",
+            "APPLE_TEAM_ID": "T1E2S3T4I5",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            check(release=True)
+            with self.assertRaisesRegex(ValueError, "current public room"):
+                check(release=False)
+            for url in ("https://kimura-jane.github.io/", "https://kimura-jane.github.io/meta/?invite=code", "https://meta-bf3.pages.dev/"):
+                os.environ["META_ROOM_URL"] = url
+                with self.assertRaisesRegex(ValueError, "current public room"):
+                    check(release=True)
+
     def test_reject_credentials_and_insecure_urls(self):
         for url in ("http://staging.jomonkusama.com", "https://u:p@staging.jomonkusama.com"):
             with patch.dict(os.environ, {"META_ROOM_URL": url}, clear=True):

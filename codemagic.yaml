@@ -74,6 +74,10 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.tateana.app
     scripts:
+      - name: Read Apple Team ID from the installed App Store profile
+        script: |
+          set -eu
+          python3 ios-app/tools/derive_testflight_signing.py
       - name: Verify release configuration and generate the Xcode project
         script: |
           set -eu

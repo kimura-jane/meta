@@ -1,4 +1,4 @@
-import { DOGU_ID, DOGU_URL } from './dogu-avatar.js?v=avatars-7';
+import { DOGU_ID, DOGU_URL } from './dogu-avatar.js?v=avatars-8';
 
 const base = 'https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
 const specs = [

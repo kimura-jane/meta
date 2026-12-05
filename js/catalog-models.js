@@ -1,7 +1,9 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-7';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-7';
+import { createDogu } from './dogu-avatar.js?v=avatars-8';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-8';
+import { createGownAvatar } from './gown-avatar.js?v=avatars-8';
 
 export function createCatalogModel(T, choice) {
+  if (choice.id==='IMG_2958') return createGownAvatar(T, choice);
   if (choice.kind==='dogu') {
     const model=createDogu(T);
     model.userData.catalogId=choice.id;

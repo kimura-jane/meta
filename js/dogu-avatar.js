@@ -77,9 +77,10 @@ export function updateAvatarMotion(avatar, delta) {
   // Remote movement can arrive in bursts between frames. Hold a stride briefly.
   m.swing = moving ? Math.min(0.55, m.swing + 4 * delta) : m.swing * Math.exp(-8 * delta);
   m.phase += delta * 9;
-  const stride = Math.sin(m.phase) * m.swing;
+  const stride = Math.sin(m.phase) * m.swing * (m.strideScale ?? 1);
   m.arms.forEach((arm,i) => arm.rotation.x = (m.armBase?.[i] ?? 0) + stride * (i % 2 ? 1 : -1));
   m.legs.forEach((leg,i) => leg.rotation.x = stride * (m.strideSign?.[i] ?? (i % 2 ? -1 : 1)));
+  model.userData.pose?.(stride);
 }
 
 export function setModelSpotlight(avatar, on) {

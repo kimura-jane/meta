@@ -9,6 +9,11 @@ import {
 } from './utils.js';
 
 import { setHostAuthResult } from './settings.js';
+import { isIOSStaging, applyRemoteAudioPolicy, setIncomingMute } from './room-safety.js';
+
+export function setRoomAudioMuted(value) {
+  if (isIOSStaging()) setIncomingMute(value, remoteUsers.values());
+}
 
 // --------------------------------------------
 // 設定
@@ -1034,7 +1039,9 @@ function setupAgoraEventListeners() {
             const source = audioContext.createMediaStreamSource(mediaStream);
             
             const gainNode = audioContext.createGain();
-            gainNode.gain.value = 80.0;
+            gainNode.gain.value = isIOSStaging() ? 1 : 80.0;
+            user._webAudioGain = gainNode;
+            if (isIOSStaging()) applyRemoteAudioPolicy(user);
             
             source.connect(gainNode);
             gainNode.connect(audioContext.destination);
@@ -1063,12 +1070,18 @@ function setupAgoraEventListeners() {
               audioEl.style.display = 'none';
               document.body.appendChild(audioEl);
               
-              await audioEl.play();
               user._audioElement = audioEl;
+              if (isIOSStaging()) applyRemoteAudioPolicy(user);
+              await audioEl.play();
               
               hostDebugLog(`Audio要素: ${user.uid}`, 'success');
             }
           } catch (e2) {
+            if (isIOSStaging()) {
+              user._audioElement?.remove();
+              user._audioElement = null;
+              applyRemoteAudioPolicy(user);
+            }
             audioTrack.play();
             hostDebugLog(`デフォルト: ${user.uid}`, 'info');
           }

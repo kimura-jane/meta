@@ -43,7 +43,22 @@ interface PinnedComment {
 // サーバークラス
 // --------------------------------------------
 export default class Server implements Party.Server {
-  constructor(readonly room: Party.Room) {}
+  readonly iosStaging: boolean;
+
+  readonly room: Party.Room;
+
+  constructor(room: Party.Room) {
+    this.room = room;
+    this.iosStaging = this.room.env.IOS_STAGING_INVITE_ONLY === "1";
+    if (this.iosStaging) this.secretMode = true;
+  }
+
+  hasStagingCredentials(): boolean {
+    const host = this.room.env.HOST_PASSWORD;
+    const room = this.room.env.ROOM_PASSWORD;
+    return typeof host === "string" && typeof room === "string"
+      && host.length >= 24 && room.length >= 24 && host !== room;
+  }
 
   // 状態
   users: Map<string, User> = new Map();
@@ -202,6 +217,10 @@ export default class Server implements Party.Server {
   // ライフサイクル
   // --------------------------------------------
   onConnect(conn: Party.Connection, ctx: Party.ConnectionContext) {
+    if (this.iosStaging && !this.hasStagingCredentials()) {
+      conn.close(1011, "Room setup incomplete");
+      return;
+    }
     const url = new URL(ctx.request.url);
     const userName = url.searchParams.get("name") || "ゲスト";
 
@@ -248,7 +267,18 @@ export default class Server implements Party.Server {
       return;
     }
 
+    if (this.iosStaging && !this.hasStagingCredentials()) {
+      sender.close(1011, "Room setup incomplete");
+      return;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return;
     const type = data.type;
+    if (this.iosStaging && (type === "auth" || type === "hostAuth" || type === "hostLogin")) {
+      if ((this.authFail.get(sender.id) || 0) >= 5) {
+        sender.close(1008, "Too many attempts");
+        return;
+      }
+    }
 
     switch (type) {
       case "requestInit":
@@ -346,9 +376,11 @@ export default class Server implements Party.Server {
 
     if (password === roomPassword) {
       this.authed.add(conn.id);
+      if (this.iosStaging) this.authFail.delete(conn.id);
       this.send(conn, { type: "authOk" });
       console.log(`[Server] 入室認証成功: ${conn.id}`);
     } else {
+      if (this.iosStaging) this.authFail.set(conn.id, (this.authFail.get(conn.id) || 0) + 1);
       this.send(conn, { type: "authNg" });
       console.log(`[Server] 入室認証失敗: ${conn.id}`);
     }
@@ -419,6 +451,10 @@ export default class Server implements Party.Server {
   // ハンドラー: 秘密会議モード解除
   // --------------------------------------------
   handleDisableSecretMode(conn: Party.Connection) {
+    if (this.iosStaging) {
+      this.send(conn, { type: "error", code: "INVITE_ONLY" });
+      return;
+    }
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -452,6 +488,10 @@ export default class Server implements Party.Server {
     }
 
     const newValue = !!data.value;
+    if (this.iosStaging && !newValue) {
+      this.send(conn, { type: "error", code: "INVITE_ONLY" });
+      return;
+    }
     this.secretMode = newValue;
 
     if (newValue) {

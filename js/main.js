@@ -35,8 +35,11 @@ import {
   sendEmojiThrow,
   pinComment,
   unpinComment,
-  getEmojiCategories
+  getEmojiCategories,
+  setRoomAudioMuted
 } from './connection.js';
+
+import { isIOSStaging, hideChatFrom, isChatHidden, clearHiddenChat, hasHiddenChat, isIncomingMuted } from './room-safety.js';
 
 import {
   initSettings,
@@ -781,7 +784,8 @@ function updatePinnedCommentUI(comment) {
   
   if (!container) return;
 
-  if (comment) {
+  container.dataset.senderId = comment?.senderId || '';
+  if (comment && !(isIOSStaging() && isChatHidden(comment.senderId))) {
     container.classList.remove('hidden');
     container.innerHTML = `
       <div id="pinned-comment-content">
@@ -818,7 +822,7 @@ function escapeHtml(text) {
 
 function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage = false) {
   const chatMessages = document.getElementById('chat-messages');
-  if (!chatMessages) return;
+  if (!chatMessages || (isIOSStaging() && isChatHidden(odUserId))) return;
 
   const existingMsg = chatMessageHistory.find(m => m.odMsgId === odMsgId);
   if (existingMsg) {
@@ -859,6 +863,24 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
     messageDiv.appendChild(pinBtn);
   }
 
+  if (isIOSStaging() && !isMyMessage && odUserId) {
+    const hideButton = document.createElement('button');
+    hideButton.type = 'button';
+    hideButton.className = 'ios-chat-hide';
+    hideButton.textContent = '非表示';
+    hideButton.setAttribute('aria-label', `${userName || 'ゲスト'}のチャットをこの入室中は表示しない`);
+    hideButton.addEventListener('click', () => {
+      hideChatFrom(odUserId);
+      chatMessages.querySelectorAll('.chat-message').forEach(node => {
+        if (node.dataset.odUserId === odUserId) node.hidden = true;
+      });
+      document.getElementById('ios-chat-reset')?.removeAttribute('hidden');
+      // A pinned copy of this sender's message must not be visible either.
+      const pinnedElement = document.getElementById('pinned-comment');
+      if (pinnedElement?.dataset.senderId === odUserId) pinnedElement.classList.add('hidden');
+    });
+    messageDiv.appendChild(hideButton);
+  }
   chatMessages.appendChild(messageDiv);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 
@@ -900,7 +922,27 @@ function refreshChatPinButtons() {
 }
 
 // 初期化
+function setupIOSRoomSafety() {
+  if (!isIOSStaging()) return;
+  const mute = document.getElementById('ios-room-audio-mute');
+  mute?.addEventListener('click', () => {
+    const next = !isIncomingMuted();
+    setRoomAudioMuted(next);
+    mute.setAttribute('aria-pressed', String(next));
+    mute.textContent = next ? '聞こえる音：オフ' : '聞こえる音：オン';
+  });
+  const reset = document.getElementById('ios-chat-reset');
+  reset?.addEventListener('click', () => {
+    if (!hasHiddenChat()) return;
+    clearHiddenChat();
+    document.querySelectorAll('.chat-message[hidden]').forEach(node => node.hidden = false);
+    updatePinnedCommentUI(currentPinnedComment);
+    reset.hidden = true;
+  });
+}
+
 async function init() {
+  setupIOSRoomSafety();
   debugLog('Initializing...');
   debugLog(`Touch device: ${isTouchDevice}`, 'info');
 

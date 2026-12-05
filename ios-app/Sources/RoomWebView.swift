@@ -3,6 +3,7 @@ import WebKit
 
 struct RoomWebView: UIViewRepresentable {
     let policy: RoomPolicy
+    let microphoneEnabled: Bool
     let didFail: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
@@ -18,7 +19,13 @@ struct RoomWebView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {}
+    func updateUIView(_ view: WKWebView, context: Context) {
+        let wasEnabled = context.coordinator.parent.microphoneEnabled
+        context.coordinator.parent = self
+        if wasEnabled && !microphoneEnabled {
+            view.setMicrophoneCaptureState(.none, completionHandler: nil)
+        }
+    }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.stopLoading()
@@ -29,7 +36,7 @@ struct RoomWebView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
-        let parent: RoomWebView
+        var parent: RoomWebView
         init(parent: RoomWebView) { self.parent = parent }
 
         func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -55,7 +62,7 @@ struct RoomWebView: UIViewRepresentable {
                      requestMediaCapturePermissionFor origin: WKSecurityOrigin,
                      initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
                      decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            guard frame.isMainFrame, type == .microphone,
+            guard parent.microphoneEnabled, frame.isMainFrame, type == .microphone,
                   parent.policy.allows(protocol: origin.protocol, host: origin.host, port: origin.port)
             else { decisionHandler(.deny); return }
             decisionHandler(.prompt)

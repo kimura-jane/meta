@@ -32,7 +32,7 @@ struct Entrance: View {
                 Section("会場ガイド") {
                     NavigationLink("3Dの見取り図を見る", destination: VenuePreview())
                     Label("移動ボタンで会場を歩き、画面をスワイプして見回します。", systemImage: "move.3d")
-                    Label("聞くだけならマイクの許可は不要です。登壇するときだけ許可を求めます。", systemImage: "mic")
+                    Label("聞くだけならマイクは不要です。登壇するときは、会場上部のマイクをオンにしてから登壇をリクエストします。", systemImage: "mic")
                     Label("他の参加者のプライバシーを尊重し、無断録音や個人情報の投稿はしないでください。", systemImage: "person.2")
                 }
                 Section("ヘルプ") {
@@ -54,6 +54,7 @@ private struct RoomScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var failed = false
+    @State private var microphoneEnabled = false
 
     var body: some View {
         NavigationView {
@@ -64,13 +65,25 @@ private struct RoomScreen: View {
                         Button("もう一度試す") { failed = false }
                     }
                 } else {
-                    RoomWebView(policy: policy, didFail: { failed = true })
+                    RoomWebView(policy: policy, microphoneEnabled: microphoneEnabled, didFail: {
+                        microphoneEnabled = false
+                        failed = true
+                    })
                 }
             }
             .navigationTitle("タテアナ式生住居")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if !failed {
+                        Button {
+                            microphoneEnabled.toggle()
+                        } label: {
+                            Image(systemName: microphoneEnabled ? "mic" : "mic.slash")
+                        }
+                        .accessibilityLabel(microphoneEnabled ? "アプリのマイクを止める" : "この入室中にマイクを使えるようにする")
+                        .accessibilityHint("オンにしてもマイクは開始されません。登壇したときにだけ許可を求めます。")
+                    }
                     if let support = policy.support {
                         Link(destination: support) { Image(systemName: "questionmark.circle") }
                             .accessibilityLabel("サポートを開く")

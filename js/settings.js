@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=password-20261205';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=host-feedback-20261205';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -53,10 +53,25 @@ function isHostMode() {
 }
 
 // ✅ connection.js から呼ばれて主催者状態を確定する
+function setHostLoginMessage(message, error = false) {
+  const status = document.getElementById('host-login-status');
+  if (!status) return;
+  status.textContent = message;
+  status.style.color = error ? '#ffb9ac' : '#c3bfb8';
+}
+
 function setHostAuthResult(ok, reason = '') {
+  const wasPending = hostLoginPending;
   hostLoginPending = false;
   setHostModeUI(!!ok);
-  if (ok) clearHostPassword();
+  if (ok) {
+    clearHostPassword();
+    setHostLoginMessage('');
+  } else if (wasPending || reason === 'パスワードが違います') {
+    setHostLoginMessage(reason || '認証に失敗しました', true);
+  } else if (reason === 'ログアウトしました') {
+    setHostLoginMessage('');
+  }
 
   const btn = document.getElementById('host-login-btn');
   if (btn) {
@@ -356,6 +371,7 @@ function createSettingsUI() {
           font-weight:bold;
           cursor:pointer;
         ">認証</button>
+        <div id="host-login-status" role="status" aria-live="polite" style="font-size:13px; line-height:1.5; margin-top:8px; overflow-wrap:anywhere;"></div>
       </div>
 
       <div id="host-controls" style="display:none;">
@@ -589,15 +605,16 @@ function createSettingsUI() {
 
     const password = (document.getElementById('host-password').value || '').trim();
     if (!password) {
-      showNotification('パスワードを入力してください', 'error');
+      setHostLoginMessage('パスワードを入力してください', true);
       return;
     }
     if (!callbacks.onHostLogin) {
-      showNotification('主催者ログイン処理が未接続です', 'error');
+      setHostLoginMessage('主催者ログイン処理が未接続です', true);
       return;
     }
 
     hostLoginPending = true;
+    setHostLoginMessage('サーバーに認証を確認中…');
 
     const btn = document.getElementById('host-login-btn');
     if (btn) {
@@ -611,7 +628,7 @@ function createSettingsUI() {
     } catch (e) {
       hostLoginPending = false;
       setHostModeUI(false);
-      showNotification(`主催者ログイン送信エラー: ${e?.message || e}`, 'error');
+      setHostLoginMessage('認証の送信に失敗しました。通信状態を確認してください。', true);
       if (btn) {
         btn.disabled = false;
         btn.textContent = '認証';

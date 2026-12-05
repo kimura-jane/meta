@@ -24,7 +24,7 @@ def prepare(destination: Path, host: str, room: str, audio_channel: str) -> None
     text = text.replace("</head>", '<meta name="jomon-ios-staging" content="1"></head>', 1)
     controls = ('<div class="ios-room-safety"><button type="button" id="ios-room-audio-mute" '
                 'aria-pressed="false">聞こえる音：オン</button> '
-                '<button type="button" id="ios-chat-reset" hidden>チャットの非表示を解除</button></div>')
+                '<button type="button" id="ios-chat-reset" hidden>チャットの非表示を解除</button></div><div id="ios-moderation"></div>')
     text = text.replace('<div id="chat-messages"></div>', controls + '<div id="chat-messages"></div>', 1)
     html.write_text(text, encoding="utf-8")
     css = destination / "style.css"

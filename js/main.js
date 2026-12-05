@@ -278,7 +278,7 @@ function ensureAuthOverlay() {
 
   authOverlayInput = document.createElement('input');
   authOverlayInput.type = 'password';
-  authOverlayInput.placeholder = '入室パスワード';
+  authOverlayInput.placeholder = isIOSStaging() ? '個別の招待コード' : '入室パスワード';
   authOverlayInput.autocomplete = 'current-password';
   authOverlayInput.style.cssText = `
     width: 100%;
@@ -935,7 +935,7 @@ function setupIOSRoomSafety() {
   reset?.addEventListener('click', () => {
     if (!hasHiddenChat()) return;
     clearHiddenChat();
-    document.querySelectorAll('.chat-message[hidden]').forEach(node => node.hidden = false);
+    document.querySelectorAll('.chat-message[hidden]:not([data-durable-hidden])').forEach(node => node.hidden = false);
     updatePinnedCommentUI(currentPinnedComment);
     reset.hidden = true;
   });

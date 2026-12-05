@@ -1,0 +1,1 @@
+{"name":"jomon-meta-voice-issuer","private":true,"type":"module","scripts":{"start":"node issuer.mjs","test":"node --test issuer.test.mjs"},"dependencies":{"agora-token":"2.0.7"}}

@@ -3,6 +3,8 @@
 // ============================================
 
 import type * as Party from "partykit/server";
+import { Moderation, DAY, allowsChat, authenticateInvite, parseMembers } from "./moderation.ts";
+import type { Member } from "./moderation.ts";
 
 // --------------------------------------------
 // 定数
@@ -44,21 +46,148 @@ interface PinnedComment {
 // --------------------------------------------
 export default class Server implements Party.Server {
   readonly iosStaging: boolean;
+  readonly moderation: Moderation | null;
+  private identities = new Map<string, Member>();
+  private blocks = new Map<string, Set<string>>();
+  private filteredTerms: string[] = [];
+  private voicePending = new Set<string>();
 
   readonly room: Party.Room;
 
   constructor(room: Party.Room) {
     this.room = room;
     this.iosStaging = this.room.env.IOS_STAGING_INVITE_ONLY === "1";
+    const roster = this.iosStaging ? parseMembers(room.env.IOS_INVITES_JSON) : null;
+    const days = Number(room.env.IOS_REPORT_RETENTION_DAYS ?? "30");
+    this.filteredTerms = typeof room.env.IOS_CHAT_FILTER_TERMS === "string"
+      ? room.env.IOS_CHAT_FILTER_TERMS.split(",").map(t=>t.normalize("NFKC").trim().toLocaleLowerCase()).filter(Boolean) : [];
+    this.moderation = roster && this.filteredTerms.length && Number.isInteger(days) && days >= 1 && days <= 90
+      ? new Moderation(room.storage, roster, days * DAY) : null;
     if (this.iosStaging) this.secretMode = true;
   }
 
-  hasStagingCredentials(): boolean {
-    const host = this.room.env.HOST_PASSWORD;
-    const room = this.room.env.ROOM_PASSWORD;
-    return typeof host === "string" && typeof room === "string"
-      && host.length >= 24 && room.length >= 24 && host !== room;
+  hasStagingCredentials(): boolean { return this.moderation !== null; }
+  private hiddenFor(viewer: string, sender: string) {
+    const member = this.identities.get(sender);
+    return !!member && (this.blocks.get(viewer)?.has(member.id) ?? false);
   }
+
+  private publicMembersFor(conn: Party.Connection) {
+    const rows=[...this.identities.entries()].filter(([k])=>k!==conn.id && this.users.has(k))
+      .map(([connectionId, m])=>({connectionId,id:m.id,label:m.label,blocked:this.hiddenFor(conn.id,connectionId)}));
+    for(const id of this.blocks.get(conn.id) ?? []) {
+      const m=this.moderation?.members.get(id);
+      if(m && !rows.some(row=>row.id===id)) rows.push({connectionId:"",id:m.id,label:m.label,blocked:true});
+    }
+    return rows;
+  }
+
+  private blockedVoice(ids:Iterable<string>) {
+    return [...ids].map(id=>this.moderation?.members.get(id)?.agoraUid).filter(uid=>uid!==undefined);
+  }
+
+  private async issueVoice(conn:Party.Connection,data:any) {
+    const fail=()=>this.send(conn,{type:"stagingVoiceDenied",requestId:data.requestId});
+    const id=this.identities.get(conn.id),env=this.room.env,role=data.role;
+    if(typeof data.requestId!=="string" || !/^[a-f0-9-]{36}$/.test(data.requestId)) return;
+    if(!id || !this.joined.has(conn.id) || !["listener","speaker"].includes(role)
+        || (role==="speaker" && !this.speakers.has(conn.id)) || this.voicePending.has(conn.id)) return fail();
+    const endpoint=env.IOS_VOICE_ISSUER_URL, secret=env.IOS_VOICE_ISSUER_SECRET, channel=env.IOS_AGORA_CHANNEL;
+    if(typeof endpoint!=="string" || typeof secret!=="string" || secret.length<32
+        || typeof channel!=="string" || !/^ios-[A-Za-z0-9_-]{8,55}$/.test(channel)) return fail();
+    this.voicePending.add(conn.id);
+    try {
+      const url=new URL(endpoint);
+      if(url.protocol!=="https:" || url.username || url.password || url.search || url.hash || url.pathname!=="/issue") return fail();
+      const response=await fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(7000),
+        headers:{"Authorization":"Bearer "+secret,"Content-Type":"application/json"},
+        body:JSON.stringify({uid:id.agoraUid,role,channel})});
+      if(!response.ok) return fail();
+      const grant:any=await response.json();
+      if(this.identities.get(conn.id)!==id || (role==="speaker" && !this.speakers.has(conn.id))
+        || grant.uid!==id.agoraUid || grant.role!==role || grant.channel!==channel
+        || !/^[a-f0-9]{32}$/i.test(grant.appId) || typeof grant.token!=="string"
+        || grant.token.length<40 || grant.token.length>4096 || grant.ttl!==300) return fail();
+      this.send(conn,{type:"stagingVoiceGrant",requestId:data.requestId,appId:grant.appId,uid:id.agoraUid,
+        token:grant.token,channel,role,ttl:grant.ttl});
+    } catch { fail(); }
+    finally { this.voicePending.delete(conn.id); }
+  }
+
+  private refreshMemberLists() {
+    for (const conn of this.room.getConnections()) {
+      if (this.identities.has(conn.id)) this.send(conn,{type:"moderationMembers", members:this.publicMembersFor(conn), isHost:this.isHost(conn.id)});
+    }
+  }
+
+  private async signInInvite(conn:Party.Connection, password:unknown, hostOnly:boolean) {
+    const service=this.moderation;
+    if(!service) return;
+    const member=await authenticateInvite(service.members,password);
+    if(!member || (hostOnly && member.role!=="host")){
+      const fails=(this.authFail.get(conn.id) ?? 0)+1;
+      this.authFail.set(conn.id,fails);
+      this.send(conn,hostOnly?{type:"hostAuthResult",ok:false,reason:"招待コードが無効です",fails}:{type:"authNg"});
+      return;
+    }
+    if(!this.getConnection(conn.id)) return;
+    if(this.identities.has(conn.id) && this.identities.get(conn.id)?.id!==member.id) {
+      conn.close(1008,"Reconnect to change invitation");
+      return;
+    }
+    if([...this.identities.entries()].some(([id,m])=>id!==conn.id && m.id===member.id)) {
+      this.send(conn,hostOnly?{type:"hostAuthResult",ok:false,reason:"この招待は別の端末で使用中です"}:{type:"authNg"});
+      return;
+    }
+    this.blocks.set(conn.id, new Set(await service.blockedBy(member.id)));
+    if(!this.getConnection(conn.id) || [...this.identities.entries()].some(([id,m])=>id!==conn.id && m.id===member.id)) return;
+    this.identities.set(conn.id, member);
+    this.authed.add(conn.id);
+    if(member.role==="host") this.hosts.add(conn.id);
+    this.authFail.delete(conn.id);
+    const blocked=[...(this.blocks.get(conn.id) ?? [])];
+    this.send(conn,{type:"moderationIdentity",id:member.id,isHost:this.isHost(conn.id),blocked,blockedAgora:this.blockedVoice(blocked)});
+    this.send(conn,hostOnly?{type:"hostAuthResult",ok:true,isHost:true,isAuthed:true}:{type:"authOk"});
+    this.completeJoin(conn,member.label);
+    this.refreshMemberLists();
+  }
+
+  private async moderate(conn:Party.Connection, data:any) {
+    const service=this.moderation,member=this.identities.get(conn.id);
+    if(!service || !member || !this.joined.has(conn.id)) return;
+    try {
+      switch(data.type){
+        case "moderationBlock": {
+          if(typeof data.blocked!=="boolean") throw Error("INVALID_MEMBER");
+          const result=await service.setBlocked(member.id,data.subjectId,data.blocked);
+          this.blocks.set(conn.id,new Set(result));
+          this.send(conn,{type:"moderationBlocks",blocked:result,blockedAgora:this.blockedVoice(result)});
+          this.refreshMemberLists();
+          break;
+        }
+        case "moderationReport": {
+          const report=await service.report(member.id,data.subjectId,data.category,data.note);
+          this.send(conn,{type:"moderationReceipt",id:report.id});
+          this.broadcastToHosts({type:"moderationQueueChanged"});
+          break;
+        }
+        case "moderationQueue":
+          if(!this.isHost(conn.id)) return;
+          this.send(conn,{type:"moderationQueue",reports:(await service.listReports()).map(r=>({...r, reporterLabel:service.members.get(r.reporterId)?.label,subjectLabel:service.members.get(r.subjectId)?.label}))});
+          break;
+        case "moderationMark":
+          if(!this.isHost(conn.id)) return;
+          await service.mark(data.id,data.status);
+          this.broadcastToHosts({type:"moderationQueueChanged"});
+          break;
+      }
+    } catch(e) {
+      const code=e instanceof Error && /^(INVALID_|REPORT_)[A-Z_]+$/.test(e.message) ? e.message : "MODERATION_UNAVAILABLE";
+      this.send(conn,{type:"moderationError",code});
+    }
+  }
+
+  async onAlarm() { await this.moderation?.alarm(); }
 
   // 状態
   users: Map<string, User> = new Map();
@@ -125,9 +254,9 @@ export default class Server implements Party.Server {
 
   sendFullInit(conn: Party.Connection) {
     const usersObj: Record<string, User> = {};
-    this.users.forEach((u, id) => { usersObj[id] = u; });
+    this.users.forEach((u, id) => { if (!this.hiddenFor(conn.id,id)) usersObj[id] = u; });
 
-    const speakersArray = Array.from(this.speakers.keys());
+    const speakersArray = Array.from(this.speakers.keys()).filter(id=>!this.hiddenFor(conn.id,id));
     const speakRequestsArray = Array.from(this.speakRequests.values());
 
     this.send(conn, {
@@ -141,7 +270,7 @@ export default class Server implements Party.Server {
       secretMode: this.secretMode,
       isHost: this.isHost(conn.id),
       isAuthed: this.isAuthed(conn.id),
-      pinnedComment: this.pinnedComment
+      pinnedComment: this.pinnedComment && !this.hiddenFor(conn.id,this.pinnedComment.senderId) ? this.pinnedComment : null
     });
   }
 
@@ -149,11 +278,15 @@ export default class Server implements Party.Server {
   // ブロードキャスト
   // --------------------------------------------
   broadcastAllowed(data: object, excludeId?: string) {
+    const authored = data as { senderId?:string;odUserId?:string;comment?:{senderId?:string};speakers?:string[] };
+    const from=authored.senderId ?? authored.odUserId ?? authored.comment?.senderId;
     const msg = JSON.stringify(data);
     for (const conn of this.room.getConnections()) {
       if (conn.id === excludeId) continue;
       if (!this.canAccessContent(conn.id)) continue;
-      conn.send(msg);
+      if (this.iosStaging && from && this.hiddenFor(conn.id,from)) continue;
+      conn.send(this.iosStaging && Array.isArray(authored.speakers)
+        ? JSON.stringify({...data,speakers:authored.speakers.filter(id=>!this.hiddenFor(conn.id,id))}) : msg);
     }
   }
 
@@ -253,12 +386,16 @@ export default class Server implements Party.Server {
         speakers: Array.from(this.speakers.keys())
       });
     }
+    this.identities.delete(conn.id);
+    this.blocks.delete(conn.id);
+    if(this.iosStaging) this.refreshMemberLists();
   }
 
   // --------------------------------------------
   // メッセージ受信
   // --------------------------------------------
-  onMessage(message: string, sender: Party.Connection) {
+  async onMessage(message: string, sender: Party.Connection) {
+    if (this.iosStaging && (typeof message !== "string" || message.length>12_000)) return;
     let data: any;
     try {
       data = JSON.parse(message);
@@ -280,6 +417,15 @@ export default class Server implements Party.Server {
       }
     }
 
+    if(this.iosStaging){
+      if(type==="auth" || type==="hostAuth" || type==="hostLogin") {
+        await this.signInInvite(sender,data.password,type!=="auth"); return;
+      }
+      if(type==="stagingVoiceToken") { await this.issueVoice(sender,data); return; }
+      if(typeof type==="string" && type.startsWith("moderation")) {
+        await this.moderate(sender,data);return;
+      }
+    }
     switch (type) {
       case "requestInit":
         this.handleRequestInit(sender, data);
@@ -557,7 +703,7 @@ export default class Server implements Party.Server {
   // ハンドラー: 名前変更
   // --------------------------------------------
   handleNameChange(conn: Party.Connection, data: any) {
-    if (!this.canAccessContent(conn.id)) return;
+    if (!this.canAccessContent(conn.id) || this.iosStaging) return;
 
     const user = this.users.get(conn.id);
     if (user) {
@@ -590,6 +736,11 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   handleChat(conn: Party.Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
+    if(this.iosStaging){
+      const message=allowsChat(data.message,this.filteredTerms);
+      if(message===null){ this.send(conn,{type:"moderationError",code:"CHAT_FILTERED"});return; }
+      data={...data,message,name:this.identities.get(conn.id)?.label ?? "ゲスト"};
+    }
 
     this.broadcastAllowed({
       type: "chat",

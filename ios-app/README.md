@@ -1,23 +1,27 @@
 # JOMON Meta iOS
-App Store向けの開発ブランチ。既存の会場とAgoraの音声サービスを利用し、iPhoneネイティブの入口、通信・マイク不要の回転可能な3D見取り図、退出と再接続、会場のHTTPS制限と標準オフのマイク許可スイッチを追加した。現行の公開会場を既定値として使用しない。iOS専用の構成は `ios-app/` に分け、公開中のWeb版やCloudflare/PartyKit環境には反映していない。
+既存の3D会場・Agora Web SDKを使うiPhoneアプリの開発ブランチ。オフラインで使える回転式3D見取り図、ネイティブの入口、退出・再接続、同一HTTPSサイトのメイン画面だけに制限したマイク許可、入室ごとにオフで始まるマイクスイッチを含む。公開中のWeb、PartyKit、Agora設定は未変更。公開アプリでも会場自体は招待制とする。
 
-## Mac / Codemagicでの検証
-1. Codemagicでこの開発ブランチの **JOMON Meta iOS simulator checks (no submission)** を選ぶ。Linux側では `python3 -m unittest discover -s ios-app/tools -v` で設定のガードを確認できる。Macでは `cd ios-app && xcodegen generate` 後、XcodeでJOMONMetaスキームを実行。
-2. ステージング用の `META_ROOM_URL` を設定すると会場に入れる。空欄時は見取り図のみ使え、公開会場にフォールバックしない。ステージングは現在の公開サイトとは別の専用HTTPSオリジンで運用し、Agoraを継続する。端末用ビルドには正規の `APP_BUNDLE_ID`、`APPLE_TEAM_ID`、`META_PRIVACY_URL`、`META_SUPPORT_URL` も設定する。
-3. Codemagicの **JOMON Meta unsigned archive preflight (no submission)** で署名なしアーカイブを検証。現在のベースラインは iOS 15、Xcode 27.2。App Store Connectへアップロードする署名入りIPAは、この検証とは別に所有者のApp ID・証明書・プロビジョニングを設定して作る。自動提出も配信も設定していない。
+## Mac / Codemagic
+- Codemagicでこのブランチを選び、まず **JOMON Meta iOS simulator checks (no submission)** を実行。iOS 15以上、Xcode 27.2で構成。Macなら `cd ios-app && xcodegen generate`。
+- ステージング会場、運営が決めたプライバシー・サポートの公開URLを `META_ROOM_URL`、`META_PRIVACY_URL`、`META_SUPPORT_URL` に設定。空の会場URLから現行公開会場に接続することはない。
+- **JOMON Meta unsigned archive preflight (no submission)** には正規の `APP_BUNDLE_ID` と `APPLE_TEAM_ID` が必要。署名なしアーカイブの検査で、App Store Connectに送る署名入りIPAの代わりではない。提出や配信は自動化していない。
 
-## 招待制ステージングの準備（未デプロイ）
-- 別のPartyKitプロジェクトに `IOS_STAGING_INVITE_ONLY=1` を設定し、`HOST_PASSWORD` / `ROOM_PASSWORD` に異なる十分ランダムな24文字以上の値をシークレットとして設定する。このモードでは設定を欠くと接続を拒否し、公開モードに切り替えられない。共有パスワードは試験用で、公開用の本人確認・通報・ブロックの代替ではない。設定やパスワードをリポジトリには入れない。
-- `python3 ios-app/tools/stage_web.py --output <未作成のローカルディレクトリ> --staging-partykit-host <別プロジェクトのDNS名> --staging-room <ios-で始まるルーム> --staging-agora-channel <ios-で始まる音声チャンネル>` でステージング用の静的ファイルを生成する。公開ルームへのフォールバックはない。本番Agoraとはチャンネルを分けるが、既存プロジェクトと同じAgora APIを利用する。使用量や利用料金の設定は変えない。
-- 受信ミュートは聞こえる音をまとめて止める。その参加者のチャットを「非表示」にすると、同じ入室中の既存および新規メッセージも隠す。名前やPartyKitの接続を恒久的にブロックしたり、Agoraの特定相手だけをミュートしたりはしない。
-- `node --test ios-app/tools/*.test.mjs` で招待制ガードとクライアント安全機能を検査できる。
+## 招待制会場と音声（未デプロイ）
+1. 公開版と別のPartyKitプロジェクトを使う。`IOS_STAGING_INVITE_ONLY=1` を有効にし、`IOS_INVITES_JSON` に配列として、招待者ごとのランダムなID、招待秘密文字列のSHA-256、表示名、権限、重複しないAgora UIDを設定する。対象の1人を `host`、身内は `member`。例の生成は `node ios-app/tools/make_invite.mjs 12345678 member 表示名` 。表示される招待コードは対象者だけに渡し、リポジトリや設定JSONには保存しない。JSONにはデータ行のみを追加する。必要ならIDとUIDを保ちながら秘密を更新し、使用中セッションを止めて反映する。旧版の共通パスワードにはフォールバックしない。
+2. 管理者が日本語を含む拒否語を検討し、`IOS_CHAT_FILTER_TERMS` にカンマ区切りで設定。未設定なら起動後の接続を拒否する。検査は正規化・拒否語・URL・制御文字・文字数に限定したルールで、音声の自動文字起こしや網羅的な分類はしない。表示名は招待名簿で管理し、会場で変更できない。
+3. AgoraプロバイダとWeb SDKは維持する。既存公開ルームへの影響を避けるため、Agoraの専用審査・ステージングプロジェクトを用意し、App CertificateとCo-host認証が実際に有効か確認する。確認済みの場合のみ、HTTPSで配備する声トークン発行サービス（`ios-app/voice-issuer`）に `AGORA_COHOST_AUTH_VERIFIED=1`、`AGORA_APP_ID`、`AGORA_APP_CERTIFICATE` を設定。PartyKitとの間だけで共有するランダムな `IOS_VOICE_ISSUER_SECRET` は32文字以上。どの秘密もブラウザー、ビルド出力、ログ、リポジトリへ公開しない。
+4. PartyKitに `IOS_VOICE_ISSUER_URL=https://専用の発行元/issue` と上記共有秘密、両方に同一の `IOS_AGORA_CHANNEL` を設定。発行元は招待IDと紐付いた数値UIDに、5分有効の参加権限を発行する。会場ホストが登壇を承認したときだけ音声送信権限を追加し、映像・データ送信権限は追加しない。失効後の再取得には再確認が必要。既存Agora契約や料金設定は変更していない。
+5. `python3 ios-app/tools/stage_web.py --output <新規ローカルフォルダ> --staging-partykit-host <専用DNS名> --staging-room <ios-で始まるルーム> --staging-agora-channel <同一ios-音声チャンネル>` で公開ルームから隔離した静的アセットを生成。設定した専用HTTPSオリジンに配備する場合のみiPhoneから利用できる。
 
-## 提出前に必ず解消すること
-- **ユーザー生成コンテンツ（[Apple 1.2](https://developer.apple.com/jp/app-store/review/guidelines/#user-generated-content)）**: チャットと音声を対象に、違反内容のフィルタ、参加者・投稿を特定できる通報、管理者が通報を受けて対応する導線、不適切な参加者をユーザーがブロックできる仕組みを用意する。単にサポートへリンクするだけでは未対応。公開場でのランダム・匿名の会話を避け、参加方式を決める。App Reviewで確認できるテスト環境、連絡先、手順を用意する。
-- **入室管理と音声**: 現行の公開バックエンドは提出に流用しない。PartyKitのiOS用環境を隔離し、本番で推測・共有可能なデフォルト認証に依存しない設計にする。Agoraの同じサービスを使い続けつつ、短命トークンをサーバー側で発行し、登壇できる本人・ルーム・権限を管理できるようにする。Agoraのプロバイダと呼び出し先APIは維持している。試験用の受信音量は安全側の等倍にし、受信一括ミュートと入室中のチャット非表示を追加した。これらは恒久的なユーザーブロック・通報ではない。
-- **iPhone 2台で検証**: 聞くだけの利用でマイク許可が出ないこと、ネイティブの許可スイッチと主催者の承認後のマイク許可・拒否、スイッチをオフにしたときのマイク停止、登壇と音声の双方向、Wi-Fiと携帯回線、Bluetooth切替、電話着信・バックグラウンド移行・退出でマイクが止まること、表示と操作が実機で崩れないことを確認。ブラウザ版の音量段と実機音量の安全性も確認する。
-- **プライバシーと提出素材**: 公開URLが実際に利用できるプライバシーポリシーとサポートページ、利用規約、Agora・PartyKitのデータ取り扱いに合ったApp Privacy、スクリーンショット、オリジナル素材の権利、年齢レーティングを確認。現在のアイコンは既存OGPからの開発用暫定素材。
-- **[Apple 4.2](https://developer.apple.com/jp/app-store/review/guidelines/#minimum-functionality)**: 3D見取り図はネイティブで動作するが、審査通過は保証されない。会場本体の体験、向き・画面サイズ、操作のしやすさを審査前に評価する。選定したレビュー環境と、通報・ブロック・マイクの再現手順を審査メモに記載する。
-- **[SDK要件](https://developer.apple.com/app-store/submitting/)**: 2027年4月以降を見据えてiOS 27 SDKとiOS 15最小バージョンをビルド時・生成後に検査する。
+## 通報・ブロック・運営
+- 個別招待の固定IDを使うため、接続が変わってもブロックは残る。ブロックされた側の新規チャット・関連イベントは受信者に配信せず、既表示のチャットを隠し、Agora UIDに基づいて相手の受信音声をミュートする。解除可能。一括受信ミュートと入室中だけのチャット非表示も別途使える。
+- 通報では対象の固定ID、区分、必要に応じて500文字までの補足を入力。チャット全文・録音・添付は自動収集しない。サーバーはID、通報元/対象ID、区分、補足、作成・更新・有効期限、対応状況を保存する。DB保存が成功した場合にのみ受付IDを返す。通報はホストの受信箱にだけ表示し、確認済・対応済に更新できる。メールは自動送信しないので、運営者が受信箱を確認する。サポート窓口は jomon@jomonkusama.com。
+- `IOS_REPORT_RETENTION_DAYS` は既定30日（1～90日）。期限切れの通報は表示対象外になり、PartyKitのアラームで削除する設計。期限の計測はサーバー時刻。通報回数の日次カウンターと利用者が解除するまでのブロック一覧は別。実環境のバックアップ・アクセスログ・Agoraの扱いは、契約と設定を確認してから公開ポリシーへ反映する。
+- 音声はAgora経由のリアルタイム通話。アプリは録音を保存しない。管理者は会場の進行を確認し、通報を判断して必要に応じて降壇を指示し、招待を無効にする。トークンは最長5分で期限切れになるが、委任済み発行元での即時失効・実環境の処分フローは別途確認する。
 
-ここに提出・配信は含まない。外部の有料機能も新規契約しない。
+## 検証と提出ゲート
+- `node --test ios-app/tools/*.test.mjs`、`python3 -m unittest discover -s ios-app/tools -v`、発行元フォルダの `npm ci && npm test`。ローカル検証から実サービスへの通信は行わない。
+- iPhone2台で、招待、通報受付IDと運営確認、ブロック後の再入室と発話、解除、マイク拒否、加入と退出、着信・バックグラウンド、Wi-Fi・携帯回線、接続し直したときのトークンをテストする。機器や実際のストア提出はこのブランチ検証には含まない。
+- [Apple 1.2 / 4.2](https://developer.apple.com/jp/app-store/review/guidelines/): 審査員が招待を使い、実機でフィルター、通報、ブロック、会場への参加を確認できる環境と説明を入れる。ルールとプライバシーポリシーの公開URL、App Privacy、既存素材の権利、年齢レーティング、運営側が通報を適時に処理できる体制を確認。審査通過は未確認。
+- [Apple SDK要件](https://developer.apple.com/app-store/submitting/): 2027年4月以降の更新に備えて、iOS 27 SDK以上・対象iOS 15以上を事前に検査する。
+

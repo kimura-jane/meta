@@ -10,9 +10,52 @@ import {
 
 import { setHostAuthResult } from './settings.js';
 import { isIOSStaging, applyRemoteAudioPolicy, setIncomingMute } from './room-safety.js';
+import { mountModeration } from './moderation-ui.js';
+let moderationReceiver = null;
+let blockedAgora = new Set();
+const pendingVoice = new Map();
+function getVoiceGrant(role) {
+  if(!isIOSStaging()) return Promise.resolve({appId:AGORA_APP_ID,channel:AGORA_CHANNEL,token:null,uid:null});
+  return new Promise((resolve,reject)=>{
+    if(!window.isSecureContext || !crypto.randomUUID) { reject(Error('会場はHTTPSが必要です')); return; }
+    const id=crypto.randomUUID();
+    const timer=setTimeout(()=>{ pendingVoice.delete(id); reject(Error('音声認証がタイムアウトしました')); },8000);
+    pendingVoice.set(id,{ resolve,reject,timer,role });
+    if(!safeSend({type:'stagingVoiceToken',requestId:id,role})){
+      clearTimeout(timer);pendingVoice.delete(id);reject(Error('会場に接続していません'));
+    }
+  });
+}
+function receiveVoiceGrant(data) {
+  const job=pendingVoice.get(data.requestId);
+  if(!job) return;
+  clearTimeout(job.timer);
+  pendingVoice.delete(data.requestId);
+  if(data.type==='stagingVoiceDenied' || data.role!==job.role || data.channel!==AGORA_CHANNEL ||
+     !data.token || !Number.isSafeInteger(data.uid) || data.uid<1) {
+    job.reject(Error('音声は認証できませんでした')); return;
+  }
+  job.resolve(data);
+}
+function observeTokenExpiry(client,role) {
+  if(!isIOSStaging()) return;
+  client.on('token-privilege-will-expire',async()=>{
+    try { const grant=await getVoiceGrant(role); if(agoraClient===client) await client.renewToken(grant.token); }
+    catch { if(agoraClient===client) await leaveAgoraChannel(); }
+  });
+  client.on('token-privilege-did-expire',()=>{if(agoraClient===client) leaveAgoraChannel();});
+}
+export const isAgoraBlocked = uid => blockedAgora.has(Number(uid));
+function syncBlockedAgora(items){
+  blockedAgora=new Set((items || []).map(Number));
+  for(const user of remoteUsers.values()) applyRemoteAudioPolicy(user,isAgoraBlocked(user.uid));
+}
 
 export function setRoomAudioMuted(value) {
-  if (isIOSStaging()) setIncomingMute(value, remoteUsers.values());
+  if (isIOSStaging()) {
+    setIncomingMute(value, []);
+    for(const user of remoteUsers.values()) applyRemoteAudioPolicy(user,isAgoraBlocked(user.uid));
+  }
 }
 
 // --------------------------------------------
@@ -553,6 +596,10 @@ export function connectToPartyKit(userName) {
 
   socket.onclose = (ev) => {
     hostDebugLog(`切断 code=${ev.code}`, 'warn');
+    for(const j of pendingVoice.values()) { clearTimeout(j.timer);j.reject(Error('会場との接続が切れました')); }
+    pendingVoice.clear();
+    moderationReceiver?.({type:'moderationIdentity',isHost:false,blocked:[]});
+    moderationReceiver?.({type:'moderationMembers',members:[],isHost:false});
 
     connected = false;
     if (callbacks.onConnectedChange) callbacks.onConnectedChange(false);
@@ -594,6 +641,15 @@ export function disconnectPartyKit() {
 // サーバ受信
 // --------------------------------------------
 function handleServerMessage(data) {
+  if(isIOSStaging() && (data.type==='stagingVoiceGrant' || data.type==='stagingVoiceDenied')){
+    receiveVoiceGrant(data);return;
+  }
+  if (isIOSStaging() && typeof data.type==='string' && data.type.startsWith('moderation')) {
+    if (!moderationReceiver) moderationReceiver=mountModeration(document.getElementById('ios-moderation'),safeSend);
+    if(data.type==='moderationIdentity' || data.type==='moderationBlocks') syncBlockedAgora(data.blockedAgora);
+    moderationReceiver(data);
+    return;
+  }
   switch (data.type) {
     case 'initMin': {
       const oldId = myServerConnectionId;
@@ -1041,7 +1097,7 @@ function setupAgoraEventListeners() {
             const gainNode = audioContext.createGain();
             gainNode.gain.value = isIOSStaging() ? 1 : 80.0;
             user._webAudioGain = gainNode;
-            if (isIOSStaging()) applyRemoteAudioPolicy(user);
+            if (isIOSStaging()) applyRemoteAudioPolicy(user,isAgoraBlocked(user.uid));
             
             source.connect(gainNode);
             gainNode.connect(audioContext.destination);
@@ -1071,7 +1127,7 @@ function setupAgoraEventListeners() {
               document.body.appendChild(audioEl);
               
               user._audioElement = audioEl;
-              if (isIOSStaging()) applyRemoteAudioPolicy(user);
+              if (isIOSStaging()) applyRemoteAudioPolicy(user,isAgoraBlocked(user.uid));
               await audioEl.play();
               
               hostDebugLog(`Audio要素: ${user.uid}`, 'success');
@@ -1080,7 +1136,7 @@ function setupAgoraEventListeners() {
             if (isIOSStaging()) {
               user._audioElement?.remove();
               user._audioElement = null;
-              applyRemoteAudioPolicy(user);
+              applyRemoteAudioPolicy(user,isAgoraBlocked(user.uid));
             }
             audioTrack.play();
             hostDebugLog(`デフォルト: ${user.uid}`, 'info');
@@ -1158,7 +1214,11 @@ async function joinAgoraChannel() {
       await agoraClient.setClientRole('host');
     }
 
-    const uid = await agoraClient.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
+    const client=agoraClient;
+    const grant=await getVoiceGrant('speaker');
+    if(agoraClient!==client) throw Error('会場との接続が切れました');
+    observeTokenExpiry(client,'speaker');
+    const uid = await client.join(grant.appId, grant.channel, grant.token, grant.uid);
     hostDebugLog(`参加成功: ${uid}`, 'success');
 
     localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
@@ -1175,6 +1235,11 @@ async function joinAgoraChannel() {
 
   } catch (e) {
     hostDebugLog(`エラー: ${e?.message}`, 'error');
+    if(isIOSStaging()) {
+      await leaveAgoraChannel();
+      stopSpeaking();
+      moderationReceiver?.({type:'moderationError',code:'VOICE_UNAVAILABLE'});
+    }
   }
 }
 
@@ -1204,13 +1269,21 @@ async function joinAgoraAsListener() {
       await agoraClient.setClientRole('audience');
     }
 
-    const uid = await agoraClient.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
+    const client=agoraClient;
+    const grant=await getVoiceGrant('listener');
+    if(agoraClient!==client) throw Error('会場との接続が切れました');
+    observeTokenExpiry(client,'listener');
+    const uid = await client.join(grant.appId, grant.channel, grant.token, grant.uid);
     hostDebugLog(`視聴者参加: ${uid}`, 'success');
 
     isAgoraJoinedAsListener = true;
 
   } catch (e) {
     hostDebugLog(`エラー: ${e?.message}`, 'error');
+    if(isIOSStaging()) {
+      await leaveAgoraChannel();
+      moderationReceiver?.({type:'moderationError',code:'VOICE_UNAVAILABLE'});
+    }
   }
 }
 

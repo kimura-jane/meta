@@ -6,9 +6,9 @@ import {
   debugLog,
   addSpeakerIndicator,
   removeSpeakerIndicator
-} from './utils.js?v=avatars-9';
+} from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=host-feedback-20261205';
+import { setHostAuthResult } from './settings.js?v=cf-migration-20261206';
 
 // --------------------------------------------
 // 設定

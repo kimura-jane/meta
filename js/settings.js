@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=host-feedback-20261205';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=cf-migration-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -151,51 +151,51 @@ function showNotification(message, type = 'info') {
   }, 3000);
 }
 
-function updateSpeakRequests(requests) {
-  const container = document.getElementById('speak-requests-list');
+function renderHostParticipants(container, entries, emptyLabel, buttons) {
   if (!container) return;
-
-  if (!requests || requests.length === 0) {
-    container.innerHTML = '<div style="color: #888; font-size: 12px;">リクエストなし</div>';
+  container.replaceChildren();
+  if (!Array.isArray(entries) || !entries.length) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'color:#888; font-size:12px;';
+    empty.textContent = emptyLabel;
+    container.appendChild(empty);
     return;
   }
+  for (const item of entries) {
+    if (!item || typeof item !== 'object') continue;
+    const id = item.userId || item.odUserId || item.id || '';
+    const name = item.userName || item.name || 'ゲスト';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:rgba(255,255,255,0.1);border-radius:4px;margin-bottom:4px;';
+    const label = document.createElement('span');
+    label.textContent = String(name);
+    label.style.cssText = 'min-width:0;overflow-wrap:anywhere;';
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+    for (const { title, color, action } of buttons) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = title;
+      button.style.cssText = 'background:' + color + ';border:none;color:white;padding:4px 8px;border-radius:4px;cursor:pointer;';
+      button.addEventListener('click', () => action(id));
+      actions.appendChild(button);
+    }
+    row.append(label, actions);
+    container.appendChild(row);
+  }
+}
 
-  container.innerHTML = requests.map(req => {
-    const odUserId = req.userId || req.odUserId || req.id || '';
-    const userName = req.userName || req.name || 'ゲスト';
-    
-    return `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-bottom:4px;">
-        <span>${userName}</span>
-        <div>
-          <button onclick="window.approveSpeak('${odUserId}')" style="background:#4CAF50; border:none; color:white; padding:4px 8px; border-radius:4px; margin-right:4px; cursor:pointer;">許可</button>
-          <button onclick="window.denySpeak('${odUserId}')" style="background:#f44336; border:none; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">拒否</button>
-        </div>
-      </div>
-    `;
-  }).join('');
+function updateSpeakRequests(requests) {
+  renderHostParticipants(document.getElementById('speak-requests-list'), requests, 'リクエストなし', [
+    { title:'許可', color:'#4CAF50', action:id => window.approveSpeak(id) },
+    { title:'拒否', color:'#f44336', action:id => window.denySpeak(id) }
+  ]);
 }
 
 function updateCurrentSpeakers(speakers) {
-  const container = document.getElementById('current-speakers-list');
-  if (!container) return;
-
-  if (!speakers || speakers.length === 0) {
-    container.innerHTML = '<div style="color: #888; font-size: 12px;">登壇者なし</div>';
-    return;
-  }
-
-  container.innerHTML = speakers.map(speaker => {
-    const odUserId = speaker.userId || speaker.odUserId || speaker.id || '';
-    const userName = speaker.userName || speaker.name || 'ゲスト';
-    
-    return `
-      <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-bottom:4px;">
-        <span>${userName}</span>
-        <button onclick="window.kickSpeaker('${odUserId}')" style="background:#ff9800; border:none; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">降壇</button>
-      </div>
-    `;
-  }).join('');
+  renderHostParticipants(document.getElementById('current-speakers-list'), speakers, '登壇者なし', [
+    { title:'降壇', color:'#ff9800', action:id => window.kickSpeaker(id) }
+  ]);
 }
 
 function updateUserCount(count) {
@@ -299,7 +299,7 @@ function createSettingsUI() {
       <div style="margin-bottom: 12px;">
         <label style="font-size: 12px; color: #aaa;">名前</label>
         <div style="display:flex; gap:8px; margin-top:4px;">
-          <input type="text" id="user-name-input" value="${currentSettings.userName}" style="
+          <input type="text" id="user-name-input" style="
             flex:1;
             padding:8px;
             background: rgba(255,255,255,0.1);
@@ -487,6 +487,7 @@ function createSettingsUI() {
   `;
 
   document.body.appendChild(panel);
+  document.getElementById('user-name-input').value = currentSettings.userName;
 
   // --- アバター
   const avatarGrid = document.getElementById('avatar-grid');

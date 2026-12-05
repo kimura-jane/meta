@@ -27,12 +27,15 @@ function updateDebugUI() {
     const container = document.getElementById('debug-console');
     if (!container) return;
     
-    container.innerHTML = debugLogs.slice(-20).map(log => {
-        const color = log.type === 'error' ? '#ff6b6b' : 
-                      log.type === 'success' ? '#51cf66' : 
+    container.replaceChildren(...debugLogs.slice(-20).map(log => {
+        const color = log.type === 'error' ? '#ff6b6b' :
+                      log.type === 'success' ? '#51cf66' :
                       log.type === 'warn' ? '#ffd43b' : '#aaa';
-        return `<div style="color:${color};font-size:11px;margin:2px 0;">[${log.time}] ${log.msg}</div>`;
-    }).join('');
+        const row = document.createElement('div');
+        row.style.cssText = 'color:' + color + ';font-size:11px;margin:2px 0;';
+        row.textContent = '[' + log.time + '] ' + log.msg;
+        return row;
+    }));
     container.scrollTop = container.scrollHeight;
 }
 
@@ -111,7 +114,10 @@ export function addChatMessage(name, message) {
     if (!container) return;
     const div = document.createElement('div');
     div.className = 'chat-message';
-    div.innerHTML = `<span class="name">${name}</span>${message}`;
+    const label = document.createElement('span');
+    label.className = 'name';
+    label.textContent = String(name ?? '');
+    div.append(label, document.createTextNode(String(message ?? '')));
     container.appendChild(div);
     container.scrollTop = container.scrollHeight;
     while (container.children.length > 20) container.removeChild(container.firstChild);

@@ -2,7 +2,7 @@
 // 会場装飾（Three.js）
 // ============================================
 
-import { debugLog } from './utils.js?v=avatars-9';
+import { debugLog } from './utils.js?v=cf-migration-20261206';
 
 const THREE = window.THREE;
 

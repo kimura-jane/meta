@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=avatars-9';
+} from './venue.js?v=cf-migration-20261206';
 
 import {
   connectToPartyKit,
@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=host-feedback-20261205';
+} from './connection.js?v=cf-migration-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=host-feedback-20261205';
+} from './settings.js?v=cf-migration-20261206';
 
 import {
   createAvatar,
@@ -56,7 +56,7 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=avatars-9';
+} from './utils.js?v=cf-migration-20261206';
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
 import { avatarUrl } from './avatar-catalog.js?v=avatars-9';

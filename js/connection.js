@@ -6,9 +6,9 @@ import {
   debugLog,
   addSpeakerIndicator,
   removeSpeakerIndicator
-} from './utils.js?v=avatars-8';
+} from './utils.js?v=avatars-9';
 
-import { setHostAuthResult } from './settings.js?v=avatars-8';
+import { setHostAuthResult } from './settings.js?v=avatars-9';
 
 // --------------------------------------------
 // 設定

@@ -1,9 +1,25 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-8';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-8';
-import { createGownAvatar } from './gown-avatar.js?v=avatars-8';
+import { createDogu } from './dogu-avatar.js?v=avatars-9';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-9';
+import { createGownAvatar } from './gown-avatar.js?v=avatars-9';
+import { createTerrierAvatar } from './avatars-terriers.js?v=avatars-9';
+import { createAthleteAvatar } from './avatars-athletes.js?v=avatars-9';
+import { createPeopleAvatar } from './avatars-people.js?v=avatars-9';
+import { createMascotAvatar } from './avatars-mascots.js?v=avatars-9';
+import { createFantasyAvatar } from './avatars-fantasy.js?v=avatars-9';
+
+const dedicated = new Map([
+  ['IMG_2958', createGownAvatar],
+  ...['12444', '12555'].map(id=>[id,createTerrierAvatar]),
+  ...['IMG_3264','IMG_3267','IMG_3898','IMG_3899','IMG_3900','IMG_3901'].map(id=>[id,createAthleteAvatar]),
+  ...['IMG_1677','IMG_1861','IMG_1889','IMG_3325','IMG_3326','IMG_3327'].map(id=>[id,createPeopleAvatar]),
+  ...['IMG_3269','onigiriya_kanatake_512','IMG_3902'].map(id=>[id,createMascotAvatar]),
+  ...['IMG_3328','IMG_7483'].map(id=>[id,createFantasyAvatar])
+]);
+
 
 export function createCatalogModel(T, choice) {
-  if (choice.id==='IMG_2958') return createGownAvatar(T, choice);
+  const builder = dedicated.get(choice.id);
+  if (builder) return builder(T, choice);
   if (choice.kind==='dogu') {
     const model=createDogu(T);
     model.userData.catalogId=choice.id;

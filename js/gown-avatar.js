@@ -1,6 +1,6 @@
 // Dedicated one-piece gown sculpt based on the approved front/side/back sheet.
 // +Z is front. All cloth, hair and facial landmarks have real volume.
-import { addAvatarReference } from './avatar-reference.js?v=avatars-8';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-9';
 
 export function createGownAvatar(T, choice) {
   const root = new T.Group();

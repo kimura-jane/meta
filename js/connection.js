@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=avatars-9';
 
-import { setHostAuthResult } from './settings.js?v=ui-20261205';
+import { setHostAuthResult } from './settings.js?v=password-20261205';
 
 // --------------------------------------------
 // 設定
@@ -1409,16 +1409,23 @@ export function sendAnnounce(message) {
 export function hostLogin(password) {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     setHostAuthResult(false, '未接続です');
-    return;
+    return false;
   }
   if (!password) {
     setHostAuthResult(false, 'パスワードが空です');
-    return;
+    return false;
   }
-  if (hostAuthPending) return;
+  if (hostAuthPending) return true;
 
   hostAuthPending = true;
-  safeSend({ type: 'hostAuth', password });
+  try {
+    if (safeSend({ type: 'hostAuth', password })) return true;
+  } catch (_) {
+    // The socket may close between checking readyState and sending.
+  }
+  hostAuthPending = false;
+  setHostAuthResult(false, '未接続です');
+  return false;
 }
 
 export function hostLogout() {

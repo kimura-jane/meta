@@ -3,6 +3,7 @@
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
 import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js';
+import { DOGU_ID } from './dogu-avatar.js';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -525,25 +526,35 @@ function createSettingsUI() {
 
   // --- アバター
   const avatarGrid = document.getElementById('avatar-grid');
-  CHARA_LIST.forEach(charaId => {
+  [DOGU_ID, ...CHARA_LIST].forEach(charaId => {
     const ext = CHARA_EXTENSIONS[charaId] || 'png';
-    const url = `${CHARA_BASE_URL}${charaId}.${ext}`;
+    const isDogu = charaId === DOGU_ID;
+    const url = isDogu ? new URL('../chara/dogu-3d.svg', import.meta.url).href : `${CHARA_BASE_URL}${charaId}.${ext}`;
 
-    const avatarOption = document.createElement('div');
+    const avatarOption = document.createElement('button');
+    avatarOption.type = 'button';
+    avatarOption.setAttribute('aria-label', isDogu ? '3D土偶アバター' : `アバター ${charaId}`);
+    avatarOption.setAttribute('aria-pressed', 'false');
     avatarOption.className = 'avatar-option';
     avatarOption.style.cssText = `
       width:60px;
       height:60px;
       border-radius:8px;
-      background: url('${url}') center/cover;
+      background: url('${url}') center/${isDogu ? 'contain' : 'cover'} no-repeat;
+      color:white; font-size:10px; display:grid; align-items:end; padding:0;
       cursor:pointer;
       border: 2px solid transparent;
       transition: all 0.2s;
     `;
     avatarOption.dataset.charaId = charaId;
+    if (isDogu) avatarOption.textContent = '土偶 3D';
 
     avatarOption.onclick = () => {
-      document.querySelectorAll('.avatar-option').forEach(opt => opt.style.border = '2px solid transparent');
+      avatarGrid.querySelectorAll('.avatar-option').forEach(opt => {
+        opt.style.border = '2px solid transparent';
+        opt.setAttribute('aria-pressed', 'false');
+      });
+      avatarOption.setAttribute('aria-pressed', 'true');
       avatarOption.style.border = '2px solid #ff66ff';
       currentSettings.selectedAvatar = charaId;
       if (callbacks.onAvatarChange) callbacks.onAvatarChange(charaId);

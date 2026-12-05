@@ -50,12 +50,15 @@ import {
 
 import {
   createAvatar,
+  disposeAvatar,
   setAvatarImage,
   setAvatarSpotlight,
   createPenlight,
   addChatMessage,
   debugLog
 } from './utils.js';
+
+import { DOGU_ID, DOGU_URL, updateDogu } from './dogu-avatar.js';
 
 // Three.js
 let scene, camera, renderer;
@@ -83,7 +86,7 @@ function purgeSensitiveClientState(reason = '') {
   remoteAvatars.forEach((userData, odUserId) => {
     try { stopRemoteOtagei(odUserId); } catch (_) {}
     if (hasScene) {
-      try { if (userData?.avatar) scene.remove(userData.avatar); } catch (_) {}
+      try { if (userData?.avatar) { scene.remove(userData.avatar); disposeAvatar(userData.avatar); } } catch (_) {}
       try { if (userData?.penlight) scene.remove(userData.penlight); } catch (_) {}
     }
   });
@@ -183,7 +186,7 @@ const ROOT_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/'
 let myUserName = 'ゲスト' + Math.floor(Math.random() * 1000);
 let myAvatar = null;
 let myPenlight = null;
-let myAvatarImage = null;
+let myAvatarUrl = null;
 
 // リモートユーザー
 const remoteAvatars = new Map();
@@ -945,9 +948,9 @@ async function init() {
     },
     onAvatarChange: (avatarName) => {
       const ext = CHARA_EXTENSIONS[avatarName] || 'png';
-      const imageUrl = `${CHARA_BASE_URL}${avatarName}.${ext}`;
+      const imageUrl = avatarName === DOGU_ID ? DOGU_URL : `${CHARA_BASE_URL}${avatarName}.${ext}`;
       setAvatarImage(myAvatar, imageUrl);
-      myAvatarImage = avatarName;
+      myAvatarUrl = imageUrl;
       sendAvatarChange(imageUrl);
       showNotification(`アバターを変更しました`, 'success');
     },
@@ -1064,6 +1067,10 @@ function setupConnection() {
       refreshSecretGateUI();
     },
 
+    onRoomInitialized: () => {
+      if (myAvatarUrl && isContentAllowed()) sendAvatarChange(myAvatarUrl);
+    },
+
     onAuthOk: () => {
       isAuthed = true;
       setAuthOverlayMessage('');
@@ -1136,7 +1143,7 @@ function setupConnection() {
       debugLog(`[Callback] User left: ${odUserId}`);
       const userData = remoteAvatars.get(odUserId);
       if (userData) {
-        if (userData.avatar) scene.remove(userData.avatar);
+        if (userData.avatar) { scene.remove(userData.avatar); disposeAvatar(userData.avatar); }
         if (userData.penlight) scene.remove(userData.penlight);
         stopRemoteOtagei(odUserId);
         remoteAvatars.delete(odUserId);
@@ -2052,6 +2059,9 @@ function animate() {
 
   animateVenue();
   processJoystickMovement();
+  const delta = Math.min(clock.getDelta(), 0.05);
+  updateDogu(myAvatar, delta);
+  remoteAvatars.forEach(({ avatar }) => updateDogu(avatar, delta));
 
   if (myAvatar) {
     const camX = myAvatar.position.x + Math.sin(cameraAngleX) * cameraDistance;

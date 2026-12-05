@@ -100,6 +100,7 @@ let callbacks = {
   onKicked: null,
   remoteAvatars: null,
   onInitMin: null,
+  onRoomInitialized: null,
   onAuthOk: null,
   onAuthNg: null,
   onSecretModeChanged: null,
@@ -664,6 +665,7 @@ function handleServerMessage(data) {
         if (callbacks.onPinnedComment) callbacks.onPinnedComment(pinnedComment);
       }
 
+      if (callbacks.onRoomInitialized) callbacks.onRoomInitialized();
       checkAndShowAudioOverlay();
 
       break;

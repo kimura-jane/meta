@@ -100,7 +100,7 @@ function setSecretModeUI(enabled) {
   }
   const statusText = document.getElementById('secret-mode-status');
   if (statusText) {
-    statusText.textContent = currentSecretMode ? '🔒 ON' : '🔓 OFF';
+    statusText.textContent = currentSecretMode ? 'ON' : 'OFF';
     statusText.style.color = currentSecretMode ? '#ff6666' : '#66ff66';
   }
 }
@@ -126,31 +126,11 @@ function showNotification(message, type = 'info') {
   const notification = document.createElement('div');
   notification.className = `notification ${type}`;
   notification.textContent = message;
-  notification.style.cssText = `
-    position: fixed;
-    top: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 12px 24px;
-    background: ${
-      type === 'success' ? 'rgba(76, 175, 80, 0.9)'
-      : type === 'error' ? 'rgba(244, 67, 54, 0.9)'
-      : type === 'warn' ? 'rgba(255, 152, 0, 0.9)'
-      : 'rgba(33, 150, 243, 0.9)'
-    };
-    color: white;
-    border-radius: 8px;
-    font-size: 14px;
-    z-index: 10000;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-  `;
   document.body.appendChild(notification);
 
-  setTimeout(() => notification.style.opacity = '1', 10);
+  setTimeout(() => notification.classList.add('show'), 10);
   setTimeout(() => {
-    notification.style.opacity = '0';
+    notification.classList.remove('show');
     setTimeout(() => notification.remove(), 300);
   }, 3000);
 }
@@ -195,7 +175,7 @@ function updateCurrentSpeakers(speakers) {
     
     return `
       <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; background:rgba(255,255,255,0.1); border-radius:4px; margin-bottom:4px;">
-        <span>🎤 ${userName}</span>
+        <span>${userName}</span>
         <button onclick="window.kickSpeaker('${odUserId}')" style="background:#ff9800; border:none; color:white; padding:4px 8px; border-radius:4px; cursor:pointer;">降壇</button>
       </div>
     `;
@@ -211,7 +191,10 @@ function createSettingsUI() {
 
   const settingsBtn = document.createElement('button');
   settingsBtn.id = 'settings-btn';
-  settingsBtn.innerHTML = '⚙️';
+  settingsBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m10 2-.7 2.4-2 .9L5 4.1 2.2 7l1.2 2.3-.8 2.1L0.9 12l1.7 1.2.8 2.1L2.2 17.6 5 20.4l2.3-1.2 2 .9.7 2h4l.7-2 2-.9 2.3 1.2 2.8-2.8-1.2-2.3.8-2.1 1.7-1.2-1.7-.6-.8-2.1L21.8 7 19 4.1l-2.3 1.2-2-.9L14 2Z" transform="translate(1 0) scale(.92 1)"/></svg>';
+  settingsBtn.type = 'button';
+  settingsBtn.setAttribute('aria-label', '設定');
+  settingsBtn.title = '設定';
   settingsBtn.style.cssText = `
     position: fixed;
     top: 16px;
@@ -231,14 +214,6 @@ function createSettingsUI() {
     box-shadow: 0 0 15px rgba(255, 102, 255, 0.3);
     transition: all 0.3s ease;
   `;
-  settingsBtn.onmouseenter = () => {
-    settingsBtn.style.transform = 'scale(1.1)';
-    settingsBtn.style.boxShadow = '0 0 25px rgba(255, 102, 255, 0.6)';
-  };
-  settingsBtn.onmouseleave = () => {
-    settingsBtn.style.transform = 'scale(1)';
-    settingsBtn.style.boxShadow = '0 0 15px rgba(255, 102, 255, 0.3)';
-  };
   document.body.appendChild(settingsBtn);
 
   const overlay = document.createElement('div');
@@ -273,8 +248,8 @@ function createSettingsUI() {
 
   panel.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-      <h2 style="margin:0; font-size:18px;">⚙️ 設定</h2>
-      <button id="close-settings" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">×</button>
+      <h2 style="margin:0; font-size:18px;">設定</h2>
+      <button id="close-settings" aria-label="設定を閉じる" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">×</button>
     </div>
 
     <div style="margin-bottom: 20px;">
@@ -290,11 +265,11 @@ function createSettingsUI() {
         cursor: pointer;
         transition: all 0.3s ease;
         box-shadow: 0 4px 15px rgba(255, 0, 102, 0.4);
-      ">🎤 登壇リクエスト</button>
+      ">登壇リクエスト</button>
     </div>
 
     <div style="margin-bottom: 20px;">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ff66ff;">🎭 アバター選択</h3>
+      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ff66ff;">アバター選択</h3>
       <div class="avatar-mode" role="group" aria-label="アバター表示形式">
         <button id="avatar-mode-3d" type="button" aria-pressed="true">3D</button>
         <button id="avatar-mode-2d" type="button" aria-pressed="false">元の画像 2D</button>
@@ -303,7 +278,7 @@ function createSettingsUI() {
     </div>
 
     <div style="margin-bottom: 20px;">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #66ffff;">📋 一般設定</h3>
+      <h3 style="font-size: 14px; margin-bottom: 10px; color: #66ffff;">一般設定</h3>
 
       <div style="margin-bottom: 12px;">
         <label style="font-size: 12px; color: #aaa;">名前</label>
@@ -331,7 +306,7 @@ function createSettingsUI() {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size: 13px;">名前を表示</span>
         <label class="toggle-switch">
-          <input type="checkbox" id="visible-names-toggle" ${currentSettings.visibleNames ? 'checked' : ''}>
+          <input type="checkbox" id="visible-names-toggle" aria-label="名前を表示" ${currentSettings.visibleNames ? 'checked' : ''}>
           <span class="toggle-slider"></span>
         </label>
       </div>
@@ -339,7 +314,7 @@ function createSettingsUI() {
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
         <span style="font-size: 13px;">入退室通知</span>
         <label class="toggle-switch">
-          <input type="checkbox" id="notifications-toggle" ${currentSettings.notifications ? 'checked' : ''}>
+          <input type="checkbox" id="notifications-toggle" aria-label="入退室通知" ${currentSettings.notifications ? 'checked' : ''}>
           <span class="toggle-slider"></span>
         </label>
       </div>
@@ -353,11 +328,11 @@ function createSettingsUI() {
         color:white;
         cursor:pointer;
         margin-top:8px;
-      ">📷 カメラ視点リセット</button>
+      ">カメラ視点リセット</button>
     </div>
 
     <div style="margin-bottom: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1);">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ffaa00;">👑 主催者ログイン</h3>
+      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ffaa00;">主催者ログイン</h3>
 
       <div id="host-login-area">
         <input type="password" id="host-password" placeholder="パスワード" style="
@@ -383,14 +358,14 @@ function createSettingsUI() {
       </div>
 
       <div id="host-controls" style="display:none;">
-        <div style="background: rgba(255,170,0,0.2); padding:10px; border-radius:8px; margin-bottom:15px;">
-          <span style="color:#ffaa00; font-weight:bold;">👑 主催者モード有効</span>
+        <div style="background: rgba(226,195,154,0.10); padding:10px; border-radius:8px; margin-bottom:15px;">
+          <span style="color:#e2c39a; font-weight:bold;">主催者モード有効</span>
         </div>
 
         <!-- 音声モード -->
-        <div style="margin-bottom: 15px; padding:12px; background:rgba(0,100,255,0.1); border:1px solid rgba(100,200,255,0.3); border-radius:8px;">
+        <div style="margin-bottom: 15px; padding:12px; background:transparent; border:1px solid #515154; border-radius:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
-            <span style="font-size:13px; color:#66ccff;">🔊 音声モード</span>
+            <span style="font-size:13px; color:#f6f3ed;">音声モード</span>
             <select id="agora-mode-select" style="
               padding:6px 12px;
               background: rgba(255,255,255,0.1);
@@ -400,67 +375,67 @@ function createSettingsUI() {
               font-size:13px;
               cursor:pointer;
             ">
-              <option value="rtc" style="background:#222;">📞 通話</option>
-              <option value="live" style="background:#222;">📡 配信</option>
+              <option value="rtc" style="background:#222;">通話</option>
+              <option value="live" style="background:#222;">配信</option>
             </select>
           </div>
         </div>
 
         <!-- デバッグ表示 -->
-        <div style="margin-bottom: 15px; padding:12px; background:rgba(0,255,0,0.05); border:1px solid rgba(0,255,0,0.2); border-radius:8px;">
+        <div style="margin-bottom: 15px; padding:12px; background:transparent; border:1px solid #515154; border-radius:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between;">
-            <span style="font-size:13px; color:#66ff66;">🐛 デバッグ表示</span>
+            <span style="font-size:13px; color:#c3bfb8;">デバッグ表示</span>
             <label class="toggle-switch">
-              <input type="checkbox" id="debug-toggle">
+              <input type="checkbox" id="debug-toggle" aria-label="デバッグ表示">
               <span class="toggle-slider"></span>
             </label>
           </div>
         </div>
 
         <!-- 秘密会議モード -->
-        <div style="margin-bottom: 15px; padding:12px; background:rgba(255,0,0,0.1); border:1px solid rgba(255,100,100,0.3); border-radius:8px;">
+        <div style="margin-bottom: 15px; padding:12px; background:transparent; border:1px solid #515154; border-radius:8px;">
           <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-            <span style="font-size:13px; color:#ff6666;">🔒 秘密会議モード</span>
-            <span id="secret-mode-status" style="font-size:12px; color:#66ff66;">🔓 OFF</span>
+            <span style="font-size:13px; color:#ff6666;">秘密会議モード</span>
+            <span id="secret-mode-status" style="font-size:12px; color:#c3bfb8;">OFF</span>
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between;">
             <span style="font-size:11px; color:#aaa;">有効にする</span>
             <label class="toggle-switch">
-              <input type="checkbox" id="secret-mode-toggle">
+              <input type="checkbox" id="secret-mode-toggle" aria-label="秘密会議モード">
               <span class="toggle-slider"></span>
             </label>
           </div>
         </div>
 
         <div style="margin-bottom: 15px;">
-          <label style="font-size:12px; color:#aaa;">🔆 部屋の明るさ</label>
+          <label style="font-size:12px; color:#aaa;">部屋の明るさ</label>
           <div style="display:flex; align-items:center; gap:10px; margin-top:8px;">
             <input type="range" id="brightness-slider" min="0" max="200" value="60" style="flex:1;">
-            <span id="brightness-value" style="width:50px; text-align:center; font-size:13px; color:#66ffff;">60%</span>
+            <span id="brightness-value" style="width:50px; text-align:center; font-size:13px; color:#e2c39a;">60%</span>
           </div>
         </div>
 
         <div style="margin-bottom: 15px;">
-          <label style="font-size:12px; color:#aaa;">🖼️ ステージ背景</label>
+          <label style="font-size:12px; color:#aaa;">ステージ背景</label>
           <div id="background-selection" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:8px;"></div>
         </div>
 
         <div style="margin-bottom: 15px;">
-          <label style="font-size:12px; color:#aaa;">📋 登壇リクエスト</label>
+          <label style="font-size:12px; color:#aaa;">登壇リクエスト</label>
           <div id="speak-requests-list" style="margin-top:8px; max-height:120px; overflow-y:auto;">
             <div style="color:#888; font-size:12px;">リクエストなし</div>
           </div>
         </div>
 
         <div style="margin-bottom: 15px;">
-          <label style="font-size:12px; color:#aaa;">🎤 現在の登壇者</label>
+          <label style="font-size:12px; color:#aaa;">現在の登壇者</label>
           <div id="current-speakers-list" style="margin-top:8px; max-height:120px; overflow-y:auto;">
             <div style="color:#888; font-size:12px;">登壇者なし</div>
           </div>
         </div>
 
         <div style="margin-bottom: 15px;">
-          <label style="font-size:12px; color:#aaa;">📢 全体アナウンス</label>
+          <label style="font-size:12px; color:#aaa;">全体アナウンス</label>
           <div style="display:flex; gap:8px; margin-top:8px;">
             <input type="text" id="announce-input" placeholder="メッセージ" style="
               flex:1;
@@ -552,7 +527,7 @@ function createSettingsUI() {
 
     bgOption.onclick = () => {
       document.querySelectorAll('.bg-option').forEach(opt => opt.style.border = '2px solid transparent');
-      bgOption.style.border = '2px solid #66ffff';
+      bgOption.style.border = '2px solid #e2c39a';
       if (callbacks.onBackgroundChange) callbacks.onBackgroundChange(url);
     };
 
@@ -704,7 +679,7 @@ function createSettingsUI() {
       background-color: white; transition: 0.3s; border-radius: 50%;
     }
     .toggle-switch input:checked + .toggle-slider {
-      background: linear-gradient(135deg, #ff66ff 0%, #66ffff 100%);
+      background: #967752;
     }
     .toggle-switch input:checked + .toggle-slider:before { transform: translateX(20px); }
     .avatar-mode { display:flex; gap:8px; margin-bottom:8px; }

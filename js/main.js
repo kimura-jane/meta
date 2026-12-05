@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=avatars-5';
+} from './venue.js?v=avatars-6';
 
 import {
   connectToPartyKit,
@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=avatars-5';
+} from './connection.js?v=avatars-6';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=avatars-5';
+} from './settings.js?v=avatars-6';
 
 import {
   createAvatar,
@@ -56,10 +56,10 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=avatars-5';
+} from './utils.js?v=avatars-6';
 
-import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-5';
-import { avatarUrl } from './avatar-catalog.js?v=avatars-5';
+import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-6';
+import { avatarUrl } from './avatar-catalog.js?v=avatars-6';
 
 // Three.js
 let scene, camera, renderer;

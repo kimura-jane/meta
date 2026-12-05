@@ -1,5 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-5';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-5';
+import { createDogu } from './dogu-avatar.js?v=avatars-6';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-6';
 
 export function createCatalogModel(T, choice) {
   if (choice.kind==='dogu') {
@@ -21,6 +21,7 @@ export function createCatalogModel(T, choice) {
   const mats=new Map();
   const geos={
     orb:new T.SphereGeometry(1,12,9),
+    detail:new T.SphereGeometry(1,8,5),
     block:new T.BoxGeometry(2,2,2),
     cone:new T.ConeGeometry(1,2,5),
     tube:new T.CylinderGeometry(1,1,2,12),
@@ -30,6 +31,7 @@ export function createCatalogModel(T, choice) {
   const extras=[];
   const white=0xfff3e4, black=0x231d24, red=0xee4050;
   const mesh=(p,c,x,y,z,a,b,d,shape='orb')=>{
+    if (!choice.config.tailored && shape==='orb' && Math.min(a,b,d)<.047) shape='detail';
     if(!mats.has(c)) mats.set(c,new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.34,roughness:0.88}));
     const m=new T.Mesh(typeof shape==='string'?geos[shape]:shape,mats.get(c));
     m.position.set(x,y,z);m.scale.set(a,b,d);p.add(m);return m;
@@ -180,6 +182,112 @@ export function createCatalogModel(T, choice) {
       parts.arms.push(arm);
     }
   }
+  function finishPerson(c,hy,hd) {
+    const id=choice.id;
+    const paint=(color,x,y,z,w,h,d,shape='orb')=>mesh(root,color,x,y,z,w,h,d,shape);
+    const coat=(color,points,depth)=>contour(root,color,points,depth);
+    if(id==='IMG_1861'||id==='IMG_1889') {
+      const anime=id==='IMG_1861';
+      const silk=anime?0xc8b0db:0xc1b9bd;
+      const trim=anime?0xf292bf:0xc7b8bc;
+      for(const side of [-1,1]){
+        // Curled hair falls past the shoulders, with the anime version fuller.
+        section(root,silk,[side*hd*.94,1.72,-.025],[side*(anime?.355:.24),1.25,-.095],anime?.096:.065,.080);
+        section(root,anime?0x9180a8:0x8e8791,[side*(anime?.357:.24),1.28,-.10],[side*(anime?.40:.255),anime?.97:1.17,-.018],anime?.087:.053,.067);
+        if(anime){
+          section(root,trim,[side*.34,1.24,-.046],[side*.427,1.02,-.025],.024,.032);
+          paint(0xf5cfdd,side*.125,1.36,.143,.071,.035,.035,'poly');
+          const bow=paint(0xd9b0e4,side*.054,1.411,.165,.051,.034,.015);
+          bow.rotation.z=side*.49;
+        } else {
+          const arm=parts.arms[side===-1?0:1];
+          mesh(arm,0x343038,0,-.267,.025,.081,.049,.073,'tube');
+          if(side<0) {
+            arm.rotation.z=-.78;
+            arm.rotation.x=-.93;
+          }
+        }
+      }
+      if(anime)paint(0xf3d999,0,1.39,.188,.030,.034,.025,'poly');
+      for(let n=0;n<16;n++) {
+        const a=n*Math.PI/8;
+        paint(trim,.343*Math.cos(a),.623,.25*Math.sin(a),.037,.039,.025);
+        if(anime) paint(white,.341*Math.cos(a+.1),.69,.252*Math.sin(a+.1),.019,.019,.018,'block').rotation.z=.785;
+      }
+    }
+
+    if(id==='IMG_3325'||id==='IMG_3326') {
+      const wave=id==='IMG_3326';
+      const jacket=wave?0x213553:0x22232f;
+      // Separate blazer panels, seams and cuffs keep the two suits distinct at room scale.
+      for(const side of [-1,1]){
+        const panel=paint(jacket,side*.117,1.064,.081,.111,.209,.101,'poly');
+        panel.rotation.z=side*(wave?.05:.13);
+        const hem=paint(jacket,side*.145,.957,.006,.092,.094,.124,'poly');
+        hem.rotation.z=side*.16;
+        const arm=parts.arms[side===-1?0:1];
+        mesh(arm,white,0,-.343,.013,.064,.049,.064,'tube');
+        if(wave){
+          const leg=parts.legs[side===-1?0:1];
+          mesh(leg,0x304969,0,-.49,0,.09,.254,.106,'poly');
+        }
+      }
+      for(const y of [.978,1.041,1.105])paint(wave?0xc4c8cd:0x655958,0,y,.183,.012,.012,.012,'poly');
+      paint(0x2f3144,.084,1.243,.164,.035,.014,.012,'block');
+      if(wave) {
+        for(let i=0;i<3;i++){
+          const hand=parts.arms[0];
+          mesh(hand,c.skin,.013+i*.02,-.453,.02,.012,.045,.015);
+        }
+      }
+    }
+
+    if(id==='IMG_3267'||id==='IMG_3327'||id==='IMG_3898'||id==='IMG_3899'||id==='IMG_3900'){
+      const female=id==='IMG_3899'||id==='IMG_3900';
+      const anime=id==='IMG_3327'||id==='IMG_3898';
+      const trim=id==='IMG_3267'?0xe7bd50:id==='IMG_3327'?0x252434:id==='IMG_3898'?0x4ce0db:id==='IMG_3899'?0xeb3659:0x68bbf1;
+      mesh(root,trim,0,1.461,.027,anime?.105:.091,.026,.089,'tube');
+      for(const side of [-1,1]){
+        const arm=parts.arms[side===-1?0:1];
+        mesh(arm,c.shirt,0,-.093,0,.096,.125,.093,'poly');
+        mesh(arm,trim,0,-.195,0,.084,.022,.084,'tube');
+        if(female){arm.rotation.z=side*(id==='IMG_3900'?.43:.32);arm.rotation.x=side*.12;}
+        const leg=parts.legs[side===-1?0:1];
+        mesh(leg,trim,0,-.263,.012,.113,.020,.115,'tube');
+        if(id==='IMG_3900'||id==='IMG_3898') for(const y of [-.55,-.65])mesh(leg,trim,0,y,.011,.091,.022,.091,'tube');
+        if(id==='IMG_3267')mesh(leg,0x624630,0,-.82,.058,.106,.039,.147,'poly');
+      }
+      if(id==='IMG_3267'){
+        for(const side of [-1,1]) {
+          const pip=paint(0xcea951,side*.139,1.369,.105,.033,.085,.018,'block');
+          pip.rotation.z=-side*.48;
+        }
+        mesh(root,0x392925,0,1.593,.097,.082,.073,.062,'poly');
+      } else if(id==='IMG_3327') {
+        mesh(root,0x3b3033,0,hy+hd*.63,-.018,hd*.99,hd*.56,hd*.91);
+        for(let n=0;n<5;n++){
+          const x=(n-2)*hd*.39;
+          section(root,n%3?0xc6a75e:0x826743,[x*.81,hy+hd*.90,hd*.12],[x+.021,hy+hd*(n%2?.19:.43),hd*.69],hd*.19,hd*.19);
+        }
+      } else if(id==='IMG_3898') {
+        for(const side of [-1,1]){
+          cone(root,0x66b949,side*.192,1.937,-.013,.075,.128,.082,-side*.33);
+          cone(root,0xb8d679,side*.205,1.939,.042,.033,.084,.035,-side*.32);
+        }
+        paint(0xec9c54,0,hy+hd*.55,.176,.103,.035,.057,'poly');
+      } else if(id==='IMG_3899'){
+        const pony=root.children.find(o=>Math.abs(o.position.x-.15)<.001&&Math.abs(o.position.y-1.67)<.001);
+        if(pony){pony.scale.y*=1.25;pony.rotation.z=.93;pony.position.x=.235;}
+        paint(0xf7f0ed,.104,1.373,.145,.035,.025,.016,'block');
+        paint(0xb72b47,.104,1.373,.163,.012,.011,.007);
+        section(root,0xe74156,[.025,1.362,.145],[.025,.997,.166],.010,.015);
+      } else if(id==='IMG_3900'){
+        section(root,0xe9d985,[-.118,hy+hd*.64,.074],[.122,hy+hd*.61,.071],.018,.027);
+        const tail=section(root,0x47342f,[.12,1.73,-.08],[.26,1.46,-.157],.072,.083);
+        tail.rotation.z+=.3;
+      }
+    }
+  }
   function person(c) {
     const style=c.tailored;
     const hd=c.cute ? .246 : style==='gown' ? .159 : style==='green' ? .159 : style==='striped' ? .168 : .177;
@@ -296,11 +404,13 @@ export function createCatalogModel(T, choice) {
       if(sport) mesh(arm,c.accent,0,-.225,.019,.076,.036,.079,'tube');
       parts.arms.push(arm);
     }
+    finishPerson(c,hy,hd);
     if(c.ball) {
       // Ball is attached to the character's side and cannot collide with the venue.
       const ball=joint(.34,.19,.22);
       mesh(ball,white,0,0,0,.177,.177,.177,'poly');
-      for(const [x,y,z] of [[0,.145,.085],[.1,.02,.12],[-.09,-.03,.13],[0,0,-.153]])mesh(ball,0x3d5662,x,y,z,.043,.044,.033,'poly');
+      const ink=choice.id==='IMG_3899'?0xf28cad:choice.id==='IMG_3900'?0x87acc1:0x3d5662;
+      for(const [x,y,z] of [[0,.145,.085],[.1,.02,.12],[-.09,-.03,.13],[0,0,-.153]])mesh(ball,ink,x,y,z,.043,.044,.033,'poly');
     }
   }
   function terrier(c){
@@ -325,6 +435,13 @@ export function createCatalogModel(T, choice) {
       }
     }
     const tail=mesh(root,fur,0,.94,-.57,.068,.25,.079,'poly');tail.rotation.x=-.52;
+    for(const side of [-1,1]){
+      cone(root,chibi?0xc39356:0xb38243,side*.104,1.395,.438,.118,.148,.078,side*.38,2.67);
+      for(let i=0;i<3;i++)cone(root,i%2?0x9c682e:fur,side*(.134+i*.031),1.027-i*.05,.504-i*.029,.087,.137,.078,side*.46,2.90);
+      cone(root,0x705133,side*.244,1.468,.252,.062,.154,.057,-side*.37);
+      mesh(root,chibi?0x805332:0xa17448,side*.17,.81,-.215,.12,.14,.254,'poly').rotation.z=side*.17;
+    }
+    mesh(root,chibi?0xaf793f:0x89592b,0,.974,.529,.123,.075,.075,'poly');
   }
   function rocket(){
     const gold=0xffcb29,deep=0xe9a615;
@@ -345,6 +462,13 @@ export function createCatalogModel(T, choice) {
     mesh(root,gold,0,.688,.351,.31,.055,.039);
     mesh(root,deep,0,.689,.4,.082,.073,.027,'ring');
     tinyLegs(deep,gold,.44,.145);
+    for(const side of [-1,1]){
+      const stabilizer=cone(root,0xf46626,-.16+side*.153,.72,-.271,.122,.187,.106,-side*.36,Math.PI);
+      stabilizer.scale.z=.094;
+      mesh(root,0xffc31e,side*.253,1.46,.25,.058,.064,.164,'block');
+    }
+    mesh(root,0xffbb26,-.16,1.08,-.428,.225,.095,.065,'block');
+    mesh(root,0xf03442,.112,1.17,.472,.052,.027,.02).rotation.z=.26;
   }
   function rice(){
     const outline=new T.Shape();
@@ -368,6 +492,12 @@ export function createCatalogModel(T, choice) {
       parts.arms.push(arm);
     }
     tinyLegs(black,black,.42,.21);
+    // Nori wraps the lower rear instead of leaving a blank white reverse.
+    mesh(root,0x2d342b,0,.505,-.196,.456,.098,.053,'block');
+    for(const side of [-1,1]){
+      const edge=section(root,0x3d3730,[side*.49,.46,.245],[side*.33,1.01,.249],.022,.018);
+      edge.rotation.z+=side*.19;
+    }
   }
   function armor(){
     const metal=0x8c1420, gold=0xdbaa57, shadow=0x4d1822, lit=0xabf5ff;
@@ -385,7 +515,17 @@ export function createCatalogModel(T, choice) {
       parts.arms.push(arm);
     }
     tinyLegs(metal,shadow,.89,.115);
-    for(const l of parts.legs)mesh(l,gold,0,-.37,.076,.075,.26,.039,'poly');
+    for(const l of parts.legs){
+      mesh(l,gold,0,-.37,.076,.075,.26,.039,'poly');
+      mesh(l,metal,0,-.54,.067,.091,.087,.084,'poly');
+    }
+    for(const side of [-1,1]){
+      const plate=mesh(root,gold,side*.127,1.302,.111,.098,.097,.092,'poly');
+      plate.rotation.z=side*.33;
+      mesh(root,metal,side*.232,1.353,.017,.101,.104,.115,'poly');
+      mesh(root,gold,side*.131,1.653,.061,.049,.094,.079,'poly');
+    }
+    mesh(root,0xaf8654,0,1.97,-.017,.036,.067,.039,'poly');
   }
   function genie(){
     const pink=0xe390a8,purple=0x663b87,gold=0xd8a635;
@@ -406,6 +546,18 @@ export function createCatalogModel(T, choice) {
       parts.arms.push(arm);
     }
     tinyLegs(white,gold,.47,.21);
+    // Deep trouser folds and a draped purple cape, seen on the original.
+    for(let i=0;i<9;i++){
+      const x=(i-4)*.065;
+      section(root,i%2===0?0xf4efe1:0xd6d0ca,[x,.984,.202],[x*.69,.53,.159],.033,.047);
+    }
+    for(const side of [-1,1]){
+      const cape=section(root,0x714ea1,[side*.205,1.382,-.200],[side*.363,.504,-.255],.121,.057);
+      cape.rotation.z+=side*.10;
+      mesh(root,0xe4b443,side*.206,.234,.031,.102,.09,.112,'poly');
+      section(root,0x27202f,[side*.041,1.063,.338],[side*.012,1.015,.338],.014,.011);
+      section(root,0x27202f,[side*.046,1.076,.338],[side*.061,1.001,.338],.012,.011);
+    }
   }
   function pixel(){
     const pink=0xe68cad,rose=0xc9538d,green=0x2f6c43,brown=0xa17145;
@@ -428,7 +580,16 @@ export function createCatalogModel(T, choice) {
       mesh(root,green,0,1.515,.343,.094,.035,.053,'block');
       mesh(root,black,0,1.285,.309,.093,.034,.026,'block');
     });
-    tinyLegs(brown,brown,.52,.17);
+    for(const side of [-1,1]){
+      const leg=joint(side*.167,.53);
+      mesh(leg,brown,0,-.233,-.003,.107,.24,.127,'block');
+      mesh(leg,0x7e5131,0,-.463,.052,.107,.064,.176,'block');
+      parts.legs.push(leg);parts.strideSign.push(-side);
+      mesh(root,0xf6a6c3,side*.324,1.746,.188,.083,.078,.136,'block');
+      mesh(root,0xca6692,side*.186,1.86,.031,.125,.063,.211,'block');
+      mesh(root,0xd69ba9,side*.249,1.208,.176,.067,.064,.109,'block');
+    }
+    mesh(root,0xe2bf8e,0,.945,-.183,.129,.097,.014,'block');
   }
   ({person,terrier,rocket,rice,armor,genie,pixel})[choice.kind](choice.config);
   parts.armBase=parts.arms.map(p=>p.rotation.x);

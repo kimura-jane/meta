@@ -98,7 +98,8 @@ export function addAvatarReference(T, model, choice, surfaces, hide) {
     for(const [key,rect] of Object.entries(rects)) {
       if(!surfaces[key]) continue;
       const strength = choice.kind === 'terrier' ? .59 : key === 'coat' ? .90 : choice.kind === 'person' ? .55 : .98;
-      const boost=choice.config?.tailored ? (key==='coat' ? .68 : .36) : 0;
+      const boost=choice.config?.tailored ? (key==='coat' ? .68 : .36)
+        : key==='coat' ? .51 : .37;
       cleanup.push(mapProjected(T,surfaces[key],tex,rect,strength,boost));
       for(const part of hide[key]||[]) part.visible=false;
     }

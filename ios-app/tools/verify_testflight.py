@@ -48,6 +48,7 @@ def verify_ipa(path, values):
             raise ValueError("Expected an iPhoneOS 27+ SDK build")
         expected = {
             "MinimumOSVersion": "15.0",
+            "CFBundleDisplayName": "竪穴式生住居",
             "CFBundleIdentifier": values["APP_BUNDLE_ID"],
             "CFBundleVersion": values["META_BUILD_NUMBER"],
             "MetaRoomURL": values["META_ROOM_URL"],

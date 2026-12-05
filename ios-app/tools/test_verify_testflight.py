@@ -32,7 +32,7 @@ class TestTestFlight(unittest.TestCase):
             self.assertIn("DEVELOPMENT_TEAM: T123456789", f.read_text())
 
     def test_real_ipa_metadata_checks_with_fixture(self):
-        info = {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+        info = {"CFBundleDisplayName": "竪穴式生住居", "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
                 "CFBundleIdentifier": ENV["APP_BUNDLE_ID"], "DTSDKName": "iphoneos27.2",
                 "MinimumOSVersion": "15.0", "MetaRoomURL": ENV["META_ROOM_URL"],
                 "MetaSupportURL": ENV["META_SUPPORT_URL"], "MetaPrivacyURL": ENV["META_PRIVACY_URL"]}

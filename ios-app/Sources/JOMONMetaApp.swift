@@ -17,7 +17,7 @@ struct Entrance: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("タテアナ式生住居").font(.largeTitle.bold())
+                        Text("竪穴式生住居").font(.largeTitle.bold())
                         Text("アバターで歩き回れる、縄文の3D会場。")
                             .foregroundColor(.secondary)
                     }
@@ -41,7 +41,7 @@ struct Entrance: View {
                     Link("iPhoneの設定を開く", destination: URL(string: UIApplication.openSettingsURLString)!)
                 }
             }
-            .navigationTitle("JOMON Meta")
+            .navigationTitle("竪穴式生住居")
             .navigationBarTitleDisplayMode(.inline)
             .fullScreenCover(isPresented: $entering) { RoomScreen(policy: policy) }
         }
@@ -71,7 +71,7 @@ private struct RoomScreen: View {
                     })
                 }
             }
-            .navigationTitle("タテアナ式生住居")
+            .navigationTitle("竪穴式生住居")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {

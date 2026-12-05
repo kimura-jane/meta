@@ -1,5 +1,5 @@
-# タテアナ式生住居：初回テスト配布
-対象ブランチ：ios/app-store-prep。アプリ表示名：JOMON Meta。新規のBundle ID候補：com.jomonkusama.jomonmeta。初回は0.1.0 (1)の想定。既存登録があればBundle IDと使用済みビルド番号を先に確認する。
+# 竪穴式生住居：初回テスト配布
+対象ブランチ：ios/app-store-prep。アプリ表示名：竪穴式生住居。新規のBundle ID候補：com.jomonkusama.jomonmeta。初回は0.1.0 (1)の想定。既存登録があればBundle IDと使用済みビルド番号を先に確認する。
 
 ## ビルド前（未設定）
 1. 招待制のテスト会場を公開Web会場と分離。配備方法とAgoraの設定は [iOS README](../README.md)。iPhoneから専用HTTPS URLに到達でき、招待なしでは入れず、2台で音声が通ることを確認。

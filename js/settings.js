@@ -2,8 +2,8 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-6';
-import { AVATAR_CATALOG, DOGU_CHOICE } from './avatar-catalog.js?v=avatars-6';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-7';
+import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-7';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -506,24 +506,18 @@ function createSettingsUI() {
     tab3d.setAttribute('aria-pressed', String(is3d));
     tab2d.setAttribute('aria-pressed', String(!is3d));
     avatarGrid.replaceChildren();
-    const choices = is3d ? [DOGU_CHOICE, ...AVATAR_CATALOG] : AVATAR_CATALOG;
-    for (const { id, file, label } of choices) {
+    for (const { id, file, label } of AVATAR_CATALOG) {
       const option = document.createElement('button');
       option.type = 'button';
       option.className = 'avatar-option';
       option.dataset.charaId = id;
-      option.setAttribute('aria-label', id === DOGU_CHOICE.id ? '3D土偶アバター' : `${label}（${mode.toUpperCase()}）`);
+      option.setAttribute('aria-label', `${label}（${mode.toUpperCase()}）`);
       option.setAttribute('aria-pressed', String(currentSettings.selectedAvatar === id && currentSettings.selectedAvatarMode === mode));
       const preview = document.createElement('img');
       preview.src = new URL(`../chara/${file}`, import.meta.url).href;
       preview.alt = '';
       preview.loading = 'lazy';
       option.appendChild(preview);
-      if (id === DOGU_CHOICE.id) {
-        const badge = document.createElement('span');
-        badge.textContent = '土偶';
-        option.appendChild(badge);
-      }
       option.onclick = () => {
         avatarGrid.querySelectorAll('.avatar-option').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
         option.setAttribute('aria-pressed', 'true');
@@ -719,7 +713,6 @@ function createSettingsUI() {
     .avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
     .avatar-option { position:relative; display:block; width:100%; aspect-ratio:1; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#32303a; color:#fff; cursor:pointer; }
     .avatar-option img { display:block; width:100%; height:100%; object-fit:contain; }
-    .avatar-option span { position:absolute; right:0; bottom:0; padding:1px 3px; background:#1f1b24; font-size:10px; }
     .avatar-option[aria-pressed="true"] { border-color:#ff88ff; }
     .avatar-option:focus-visible, .avatar-mode button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
     .bg-option:hover { transform: scale(1.05); box-shadow: 0 0 10px rgba(102,255,255,0.5); }

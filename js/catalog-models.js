@@ -1,5 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-6';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-6';
+import { createDogu } from './dogu-avatar.js?v=avatars-7';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-7';
 
 export function createCatalogModel(T, choice) {
   if (choice.kind==='dogu') {

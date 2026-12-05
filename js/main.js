@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=avatars-9';
+} from './connection.js?v=ui-20261205';
 
 import {
   initSettings,

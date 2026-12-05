@@ -58,7 +58,7 @@ workflows:
     max_build_duration: 35
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: jomon-meta-asc
+      app_store_connect: Codemagic
     environment:
       xcode: 27.2
       groups:

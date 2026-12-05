@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from verify_testflight import configure_project, settings, verify_ipa
 
-ENV = dict(APP_BUNDLE_ID="com.jomonkusama.jomonmeta", APPLE_TEAM_ID="T123456789",
+ENV = dict(APP_BUNDLE_ID="com.tateana.app", APPLE_TEAM_ID="T123456789",
            META_ROOM_URL="https://stage.beta-fixture.net/",
            META_PRIVACY_URL="https://support.beta-fixture.net/privacy",
            META_SUPPORT_URL="https://support.beta-fixture.net/help", META_BUILD_NUMBER="1")
@@ -27,12 +27,13 @@ class TestTestFlight(unittest.TestCase):
             f = Path(d) / "project.yml"
             f.write_text((Path(__file__).resolve().parents[1] / "project.yml").read_text())
             configure_project(f, ENV)
-            self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.jomonkusama.jomonmeta", f.read_text())
+            self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.tateana.app", f.read_text())
             self.assertNotIn("com.example.jomonmeta.preflight", f.read_text())
             self.assertIn("DEVELOPMENT_TEAM: T123456789", f.read_text())
 
     def test_real_ipa_metadata_checks_with_fixture(self):
-        info = {"CFBundleDisplayName": "竪穴式生住居", "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+        info = {"CFBundleDisplayName": "竪穴式生住居",
+                "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja"], "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
                 "CFBundleIdentifier": ENV["APP_BUNDLE_ID"], "DTSDKName": "iphoneos27.2",
                 "MinimumOSVersion": "15.0", "MetaRoomURL": ENV["META_ROOM_URL"],
                 "MetaSupportURL": ENV["META_SUPPORT_URL"], "MetaPrivacyURL": ENV["META_PRIVACY_URL"]}
@@ -49,6 +50,9 @@ class TestTestFlight(unittest.TestCase):
             verify_ipa(p, ENV)
             write(info | {"CFBundleVersion": "2"})
             with self.assertRaisesRegex(ValueError, "CFBundleVersion"):
+                verify_ipa(p, ENV)
+            write(info | {"CFBundleDevelopmentRegion": "en"})
+            with self.assertRaisesRegex(ValueError, "CFBundleDevelopmentRegion"):
                 verify_ipa(p, ENV)
             write(info, signed=False)
             with self.assertRaisesRegex(ValueError, "code signature"):

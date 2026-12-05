@@ -65,10 +65,10 @@ workflows:
         - jomon_meta_testflight
       # Register this identifier before building; use the same ID in App Store Connect.
       vars:
-        APP_BUNDLE_ID: com.jomonkusama.jomonmeta
+        APP_BUNDLE_ID: com.tateana.app
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.jomonkusama.jomonmeta
+        bundle_identifier: com.tateana.app
     scripts:
       - name: Verify release configuration and generate the Xcode project
         script: |

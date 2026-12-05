@@ -1,10 +1,10 @@
 # 竪穴式生住居：初回テスト配布
-対象ブランチ：ios/app-store-prep。アプリ表示名：竪穴式生住居。新規のBundle ID候補：com.jomonkusama.jomonmeta。初回は0.1.0 (1)の想定。既存登録があればBundle IDと使用済みビルド番号を先に確認する。
+対象ブランチ：ios/app-store-prep。アプリ表示名：竪穴式生住居。アプリとストア掲載の既定言語：日本語。Bundle ID：com.tateana.app。初回は0.1.0 (1)の想定。既存登録があればBundle IDと使用済みビルド番号を先に確認する。
 
 ## ビルド前（未設定）
 1. 招待制のテスト会場を公開Web会場と分離。配備方法とAgoraの設定は [iOS README](../README.md)。iPhoneから専用HTTPS URLに到達でき、招待なしでは入れず、2台で音声が通ることを確認。
 2. サポートとプライバシーポリシーの公開URLを用意。連絡先は jomon@jomonkusama.com。既存のプライバシーポリシー案を実際の配備先・サービス設定と照合して公開。招待コード、Agora証明書やAPIキーはURLや公開リポジトリに入れない。
-3. Apple DeveloperでBundle IDを登録し、App Store Connectでアプリレコードを作る。Codemagicに同じIDのApp Store配布用の証明書とプロファイルを登録し、App Store Connect接続名を jomon-meta-asc にする（既存の名前を使うならYAMLの接続名を合わせる）。
+3. Apple DeveloperでBundle IDを登録し、App Store Connectでアプリレコードを作るときは、プライマリ言語を「日本語」にする。Codemagicに同じIDのApp Store配布用の証明書とプロファイルを登録し、App Store Connect接続名を jomon-meta-asc にする（既存の名前を使うならYAMLの接続名を合わせる）。
 4. Codemagicの変数グループ jomon_meta_testflight に APPLE_TEAM_ID、META_ROOM_URL、META_PRIVACY_URL、META_SUPPORT_URL、META_BUILD_NUMBER を設定し、このアプリへのアクセスを許可。最初は未使用なら1。次回はApp Store Connectで処理中も含めて確認し、最大値より増やす。別のBundle IDを使うならYAML内の2か所を差し替える。
 5. Codemagicの手動ビルドで ios/app-store-prep を選ぶ。先に **JOMON Meta iOS simulator checks (no submission)**。確認後に **JOMON Meta TestFlight (upload only)**。後者は署名済みIPAのアップロードだけを行う。自動ビルド、審査依頼、テスターの追加、App Store提出は設定していない。最初の内部グループは自動配布をオフにし、自分だけを入れる。
 

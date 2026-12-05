@@ -1,5 +1,6 @@
 name: JOMONMeta
 options:
+  developmentLanguage: ja
   minimumXcodeGenVersion: 2.42.0
   deploymentTarget:
     iOS: "15.0"
@@ -24,6 +25,8 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: 竪穴式生住居
+        CFBundleDevelopmentRegion: ja
+        CFBundleLocalizations: [ja]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}

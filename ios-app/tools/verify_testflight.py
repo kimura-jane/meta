@@ -49,6 +49,8 @@ def verify_ipa(path, values):
         expected = {
             "MinimumOSVersion": "15.0",
             "CFBundleDisplayName": "竪穴式生住居",
+            "CFBundleDevelopmentRegion": "ja",
+            "CFBundleLocalizations": ["ja"],
             "CFBundleIdentifier": values["APP_BUNDLE_ID"],
             "CFBundleVersion": values["META_BUILD_NUMBER"],
             "MetaRoomURL": values["META_ROOM_URL"],

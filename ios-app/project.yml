@@ -1,0 +1,54 @@
+name: JOMONMeta
+options:
+  minimumXcodeGenVersion: 2.42.0
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    PRODUCT_BUNDLE_IDENTIFIER: com.example.jomonmeta.preflight
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    META_ROOM_URL: ""
+    META_PRIVACY_URL: ""
+    META_SUPPORT_URL: ""
+targets:
+  JOMONMeta:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: JOMON Meta
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: 登壇するときに、同じ会場の参加者に声を届けるためにマイクを使います。聞くだけの参加には必要ありません。
+        MetaRoomURL: $(META_ROOM_URL)
+        MetaPrivacyURL: $(META_PRIVACY_URL)
+        MetaSupportURL: $(META_SUPPORT_URL)
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+  JOMONMetaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: JOMONMeta
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  JOMONMeta:
+    build:
+      targets:
+        JOMONMeta: all
+    test:
+      targets:
+        - JOMONMetaTests

@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=password-20261205';
+} from './connection.js?v=host-feedback-20261205';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=password-20261205';
+} from './settings.js?v=host-feedback-20261205';
 
 import {
   createAvatar,

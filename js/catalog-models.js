@@ -1,4 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-2';
+import { createDogu } from './dogu-avatar.js?v=avatars-3';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-3';
 
 export function createCatalogModel(T, choice) {
   if (choice.kind==='dogu') {
@@ -10,6 +11,13 @@ export function createCatalogModel(T, choice) {
   root.name='catalogModel';
   root.userData.catalogId=choice.id;
   const parts={ arms:[], legs:[], strideSign:[] };
+  const reference={}, replaceParts={};
+  const ref=(key,m)=>{reference[key]=m;return m;};
+  function photoOver(key, action) {
+    const n=root.children.length;
+    action();
+    (replaceParts[key] ??= []).push(...root.children.slice(n));
+  }
   const mats=new Map();
   const geos={
     orb:new T.SphereGeometry(1,12,9),
@@ -58,20 +66,22 @@ export function createCatalogModel(T, choice) {
   function person(c) {
     const hd=c.cute ? .246 : .177, hy=c.cute ? 1.70 : 1.727;
     const sport=c.style==='sport', skirt=c.style==='panda'||c.style==='dress';
-    mesh(root,c.shirt,0,1.18,0,.235,.31,.173);
+    ref('coat',mesh(root,c.shirt,0,1.18,0,.235,.31,.173));
     mesh(root,c.pants,0,.89,0,.212,.141,.147);
     mesh(root,c.skin,0,1.51,0,.083,.105,.082,'tube');
     mesh(root,c.skin,0,hy,.027,hd,hd*1.15,hd*.80);
     mesh(root,c.hair,0,hy+hd*.29,-.021,hd*1.035,hd*(c.buzz ? .66 : .90),hd*.88);
     // Keep the front of the face uncovered while preserving the hair silhouette.
-    mesh(root,c.skin,0,hy-.035,hd*.34,hd*.80,hd*.85,hd*.65);
+    ref('face',mesh(root,c.skin,0,hy-.033,hd*.37,hd*.83,hd*.86,hd*.65));
     if (!c.buzz) {
-      const fringe=mesh(root,c.hair,hd*.16,hy+hd*.63,hd*.51,hd*.89,hd*.36,hd*.43);
+      const fringe=mesh(root,c.hair,hd*.16,hy+hd*.73,hd*.51,hd*.89,hd*.36,hd*.43);
       fringe.rotation.z=-.21;
     }
-    eyes(root,0,hy-.002,hd*.91,c.cute ? .051 : .031);
-    mesh(root,c.skin,0,hy-.052,hd*.99,.029,.042,.033);
-    mesh(root,0x7e4647,0,hy-.104,hd*.88,.035,.011,.018);
+    photoOver('face',()=>{
+      eyes(root,0,hy-.002,hd*.91,c.cute ? .051 : .031);
+      mesh(root,c.skin,0,hy-.052,hd*.99,.029,.042,.033);
+      mesh(root,0x7e4647,0,hy-.104,hd*.88,.035,.011,.018);
+    });
     for(const s of [-1,1]){
       mesh(root,c.skin,s*hd*.96,hy-.016,0,.033,.057,.034);
       if (c.long||c.style==='panda'||c.style==='dress') {
@@ -79,15 +89,16 @@ export function createCatalogModel(T, choice) {
         t.rotation.z = s*.19;
       }
       if (c.twin) mesh(root,c.hair,s*.19,1.86,-.03,.115,.135,.106);
-      if (c.glasses) {
+      if (c.glasses) photoOver('face',()=>{
         mesh(root,black,s*hd*.34,hy+.003,hd*1.03,.063,.032,.018,'block');
         mesh(root,0xa6b7c3,s*hd*.34+.012,hy+.009,hd*1.14,.032,.015,.004,'block');
-      }
+      });
     }
     if(c.pony) {
       const tail=mesh(root,c.hair,.15,1.67,-.22,.103,.29,.097);
       tail.rotation.z=.55;
     }
+    const markStart=root.children.length;
     if (c.style==='hoodie') {
       mesh(root,c.shirt,0,1.41,-.101,.182,.145,.112);
       mesh(root,0xadcf22,0,1.09,.159,.125,.07,.018);
@@ -115,6 +126,7 @@ export function createCatalogModel(T, choice) {
       }
       if(c.number) digits(c.number,c.style==='sport'&&c.accent===0xec4866?white:c.accent);
     }
+    replaceParts.coat=root.children.slice(markStart).filter(m=>m.position.z>=.13 && m.position.y<=1.50);
     tinyLegs(c.pants,c.shoes,.86,.118);
     for(const leg of parts.legs){
       if(sport){
@@ -151,15 +163,15 @@ export function createCatalogModel(T, choice) {
   function terrier(c){
     const {fur,back,chibi}=c;
     mesh(root,back,0,.75,-.14,c.chibi ? .32 : .255,.24,c.chibi ? .40 : .49,'poly');
-    mesh(root,fur,0,.79,.145,.26,.29,.22,'poly');
+    ref('coat',mesh(root,fur,0,.79,.145,.26,.29,.22,'poly'));
     const scale=chibi?1.13:1;
-    mesh(root,fur,0,1.14,.27,.31*scale,.31*scale,.29,'poly');
-    mesh(root,0xb47b3c,0,1.02,.50,.22,.157,.115,'poly');
-    mesh(root,black,0,1.065,.603,.079,.052,.042,'poly');
+    ref('face',mesh(root,fur,0,1.14,.27,.31*scale,.31*scale,.29,'poly'));
+    mesh(root,0xa97138,0,1.018,.50,.204,.139,.108,'poly');
+    mesh(root,black,0,1.065,.603,.078,.051,.042,'poly');
     for(const s of [-1,1]){
       cone(root,fur,s*.24,1.43,.18,.123,.235,.12,-s*.34);
       cone(root,0x69462e,s*.244,1.44,.242,.077,.157,.071,-s*.34);
-      mesh(root,black,s*.115,1.19,.523,.053,.052,.041);
+      mesh(root,black,s*.115,1.19,.525,.053,.052,.043);
       cone(root,0xaa7846,s*.189,1.245,.456,.085,.16,.094,s*.41,2.63);
       cone(root,0x7c5631,s*.152,1.006,.56,.094,.12,.065,s*.28,2.85);
       for(const z of [-.37,.19]){
@@ -175,7 +187,7 @@ export function createCatalogModel(T, choice) {
     const gold=0xffcb29,deep=0xe9a615;
     mesh(root,0xe24e21,-.16,1.03,-.21,.23,.64,.273);
     cone(root,0xf04620,-.16,1.67,-.21,.225,.23,.228);
-    mesh(root,0x32415b,0,.76,.1,.31,.36,.237);
+    ref('coat',mesh(root,0x32415b,0,.76,.1,.31,.36,.237));
     mesh(root,gold,0,1.35,.09,.45,.42,.38);
     for(const s of [-1,1]){
       mesh(root,deep,s*.178,1.44,.437,.139,.125,.043,'block');
@@ -199,22 +211,25 @@ export function createCatalogModel(T, choice) {
     outline.quadraticCurveTo(0,.31,-.5,.43);
     const rounded=new T.ExtrudeGeometry(outline,{depth:.33,bevelEnabled:true,bevelThickness:.085,bevelSize:.085,bevelSegments:3,curveSegments:8});
     rounded.translate(0,0,-.165);extras.push(rounded);
-    mesh(root,white,0,0,0,1,1,1,rounded);
+    ref('badge',mesh(root,white,0,0,0,1,1,1,rounded));
     mesh(root,0x3b4534,0,.48,-.027,.53,.13,.22,'block');
-    eyes(root,0,1.14,.262,.055);
-    for(const s of [-1,1]){
-      mesh(root,red,s*.049,.86,.254,.067,.072,.025);
-      const arm=joint(s*.5,.79);
+    photoOver('badge',()=>{
+      eyes(root,0,1.14,.262,.055);
+      mesh(root,black,0,1.03,.258,.15,.022,.026);
+      for (const sign of [-1,1]) mesh(root,red,sign*.049,.86,.254,.067,.072,.025);
+      cone(root,red,0,.795,.255,.094,.071,.03,Math.PI);
+    });
+    for(const side of [-1,1]){
+      const arm=joint(side*.5,.79);
       mesh(arm,black,0,-.08,0,.042,.14,.043);
       parts.arms.push(arm);
     }
-    cone(root,red,0,.795,.255,.094,.071,.03,Math.PI);
     tinyLegs(black,black,.42,.21);
   }
   function armor(){
     const metal=0x8c1420, gold=0xdbaa57, shadow=0x4d1822, lit=0xabf5ff;
-    mesh(root,metal,0,1.19,0,.24,.33,.168,'poly');
-    mesh(root,gold,0,1.726,0,.17,.208,.146,'poly');
+    ref('coat',mesh(root,metal,0,1.19,0,.24,.33,.168,'poly'));
+    ref('face',mesh(root,gold,0,1.726,0,.17,.208,.146,'poly'));
     mesh(root,metal,0,1.81,-.067,.171,.139,.135,'poly');
     mesh(root,lit,0,1.29,.181,.07,.068,.023,'poly');
     mesh(root,shadow,0,1.614,.111,.113,.033,.029,'block');
@@ -234,11 +249,13 @@ export function createCatalogModel(T, choice) {
     mesh(root,0xefebdd,0,.78,0,.40,.47,.286);
     for(const s of [-1,1])mesh(root,0xc9c7d2,s*.20,.75,.17,.06,.315,.068);
     mesh(root,purple,0,1.22,-.129,.44,.47,.18);
-    mesh(root,pink,0,1.25,.012,.34,.31,.206);
-    mesh(root,pink,0,1.66,.024,.23,.22,.191);
+    ref('coat',mesh(root,pink,0,1.25,.012,.34,.31,.206));
+    ref('face',mesh(root,pink,0,1.66,.024,.23,.22,.191));
     const loop=mesh(root,pink,.05,1.90,-.014,.047,.152,.045);loop.rotation.z=.50;
-    eyes(root,0,1.66,.20,.028);
-    mesh(root,black,0,1.56,.191,.077,.028,.021);
+    photoOver('face',()=>{
+      eyes(root,0,1.66,.20,.028);
+      mesh(root,black,0,1.56,.191,.077,.028,.021);
+    });
     mesh(root,black,0,1.032,.07,.366,.102,.216);
     mesh(root,gold,0,1.034,.302,.111,.078,.032,'block');
     for(const s of [-1,1]){
@@ -251,21 +268,25 @@ export function createCatalogModel(T, choice) {
   }
   function pixel(){
     const pink=0xe68cad,rose=0xc9538d,green=0x2f6c43,brown=0xa17145;
-    mesh(root,pink,0,1.47,0,.40,.401,.27,'block');
+    ref('face',mesh(root,pink,0,1.47,0,.40,.401,.27,'block'));
     mesh(root,rose,0,1.80,-.02,.32,.085,.267,'block');
     mesh(root,rose,0,1.23,.04,.315,.08,.254,'block');
-    mesh(root,brown,0,.86,0,.305,.34,.177,'block');
+    ref('coat',mesh(root,brown,0,.86,0,.305,.34,.177,'block'));
     mesh(root,0xf4d9b4,0,.971,.18,.135,.103,.018,'block');
     for(const s of [-1,1]){
-      mesh(root,green,s*.194,1.50,.30,.178,.149,.047,'block');
-      mesh(root,white,s*.194,1.50,.356,.11,.105,.019,'block');
-      mesh(root,black,s*.166,1.50,.379,.055,.098,.019,'block');
+      photoOver('face',()=>{
+        mesh(root,green,s*.194,1.50,.30,.178,.149,.047,'block');
+        mesh(root,white,s*.194,1.50,.356,.11,.105,.019,'block');
+        mesh(root,black,s*.166,1.50,.379,.055,.098,.019,'block');
+      });
       const arm=joint(s*.32,1.07);
       mesh(arm,brown,0,-.14,0,.105,.19,.11,'block');
       parts.arms.push(arm);
     }
-    mesh(root,green,0,1.515,.343,.094,.035,.053,'block');
-    mesh(root,black,0,1.285,.309,.093,.034,.026,'block');
+    photoOver('face',()=>{
+      mesh(root,green,0,1.515,.343,.094,.035,.053,'block');
+      mesh(root,black,0,1.285,.309,.093,.034,.026,'block');
+    });
     tinyLegs(brown,brown,.52,.17);
   }
   ({person,terrier,rocket,rice,armor,genie,pixel})[choice.kind](choice.config);
@@ -273,5 +294,6 @@ export function createCatalogModel(T, choice) {
   Object.assign(parts,{lastX:0,lastZ:0,heading:0,swing:0,phase:0,initialized:false});
   root.userData.motion=parts;
   root.userData.release=()=>{Object.values(geos).forEach(g=>g.dispose());extras.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());};
+  addAvatarReference(T,root,choice,reference,replaceParts);
   return root;
 }

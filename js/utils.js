@@ -2,9 +2,9 @@
 // ユーティリティ・UI・アバター
 // ============================================
 
-import { setModelSpotlight } from './dogu-avatar.js?v=avatars-2';
-import { modelForAvatarUrl } from './avatar-catalog.js?v=avatars-2';
-import { createCatalogModel } from './catalog-models.js?v=avatars-2';
+import { setModelSpotlight } from './dogu-avatar.js?v=avatars-3';
+import { modelForAvatarUrl } from './avatar-catalog.js?v=avatars-3';
+import { createCatalogModel } from './catalog-models.js?v=avatars-3';
 
 const THREE = window.THREE;
 

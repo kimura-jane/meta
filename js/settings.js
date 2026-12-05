@@ -2,8 +2,8 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js';
-import { DOGU_ID } from './dogu-avatar.js';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-2';
+import { AVATAR_CATALOG, DOGU_CHOICE } from './avatar-catalog.js?v=avatars-2';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -18,38 +18,6 @@ const STAGE_BACKGROUNDS = [
 
 const STAGE_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/stage/';
 const ROOT_BASE_URL  = 'https://raw.githubusercontent.com/kimura-jane/meta/main/';
-
-const CHARA_LIST = [
-  '12444', '12555', 'IMG_1677', 'IMG_1861', 'IMG_1889',
-  'IMG_2958', 'IMG_3264', 'IMG_3267', 'IMG_3269', 'IMG_3325',
-  'IMG_3326', 'IMG_3327', 'IMG_3328', 'IMG_7483', 'onigiriya_kanatake_512',
-  'IMG_3898', 'IMG_3899', 'IMG_3900', 'IMG_3901', 'IMG_3902'
-];
-
-const CHARA_EXTENSIONS = {
-  '12444': 'png',
-  '12555': 'png',
-  'IMG_1677': 'png',
-  'IMG_1861': 'png',
-  'IMG_1889': 'png',
-  'IMG_2958': 'png',
-  'IMG_3264': 'png',
-  'IMG_3267': 'png',
-  'IMG_3269': 'png',
-  'IMG_3325': 'png',
-  'IMG_3326': 'png',
-  'IMG_3327': 'webp',
-  'IMG_3328': 'webp',
-  'IMG_7483': 'png',
-  'onigiriya_kanatake_512': 'png',
-  'IMG_3898': 'png',
-  'IMG_3899': 'png',
-  'IMG_3900': 'png',
-  'IMG_3901': 'png',
-  'IMG_3902': 'jpeg'
-};
-
-const CHARA_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
 
 // --------------------
 // 状態
@@ -293,7 +261,7 @@ function createSettingsUI() {
     position: fixed;
     top: 0;
     right: -350px;
-    width: 320px;
+    width: min(320px, 100vw);
     height: 100%;
     background: linear-gradient(180deg, rgba(20,20,30,0.98) 0%, rgba(30,20,40,0.98) 100%);
     z-index: 1001;
@@ -327,7 +295,11 @@ function createSettingsUI() {
 
     <div style="margin-bottom: 20px;">
       <h3 style="font-size: 14px; margin-bottom: 10px; color: #ff66ff;">🎭 アバター選択</h3>
-      <div id="avatar-grid" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;"></div>
+      <div class="avatar-mode" role="group" aria-label="アバター表示形式">
+        <button id="avatar-mode-3d" type="button" aria-pressed="true">3D</button>
+        <button id="avatar-mode-2d" type="button" aria-pressed="false">元の画像 2D</button>
+      </div>
+      <div id="avatar-grid" class="avatar-grid"></div>
     </div>
 
     <div style="margin-bottom: 20px;">
@@ -526,42 +498,45 @@ function createSettingsUI() {
 
   // --- アバター
   const avatarGrid = document.getElementById('avatar-grid');
-  [DOGU_ID, ...CHARA_LIST].forEach(charaId => {
-    const ext = CHARA_EXTENSIONS[charaId] || 'png';
-    const isDogu = charaId === DOGU_ID;
-    const url = isDogu ? new URL('../chara/dogu-3d.svg', import.meta.url).href : `${CHARA_BASE_URL}${charaId}.${ext}`;
-
-    const avatarOption = document.createElement('button');
-    avatarOption.type = 'button';
-    avatarOption.setAttribute('aria-label', isDogu ? '3D土偶アバター' : `アバター ${charaId}`);
-    avatarOption.setAttribute('aria-pressed', 'false');
-    avatarOption.className = 'avatar-option';
-    avatarOption.style.cssText = `
-      width:60px;
-      height:60px;
-      border-radius:8px;
-      background: url('${url}') center/${isDogu ? 'contain' : 'cover'} no-repeat;
-      color:white; font-size:10px; display:grid; align-items:end; padding:0;
-      cursor:pointer;
-      border: 2px solid transparent;
-      transition: all 0.2s;
-    `;
-    avatarOption.dataset.charaId = charaId;
-    if (isDogu) avatarOption.textContent = '土偶 3D';
-
-    avatarOption.onclick = () => {
-      avatarGrid.querySelectorAll('.avatar-option').forEach(opt => {
-        opt.style.border = '2px solid transparent';
-        opt.setAttribute('aria-pressed', 'false');
-      });
-      avatarOption.setAttribute('aria-pressed', 'true');
-      avatarOption.style.border = '2px solid #ff66ff';
-      currentSettings.selectedAvatar = charaId;
-      if (callbacks.onAvatarChange) callbacks.onAvatarChange(charaId);
-    };
-
-    avatarGrid.appendChild(avatarOption);
-  });
+  const tab3d = document.getElementById('avatar-mode-3d');
+  const tab2d = document.getElementById('avatar-mode-2d');
+  let mode = '3d';
+  function drawAvatarChoices() {
+    const is3d = mode === '3d';
+    tab3d.setAttribute('aria-pressed', String(is3d));
+    tab2d.setAttribute('aria-pressed', String(!is3d));
+    avatarGrid.replaceChildren();
+    const choices = is3d ? [DOGU_CHOICE, ...AVATAR_CATALOG] : AVATAR_CATALOG;
+    for (const { id, file, label } of choices) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'avatar-option';
+      option.dataset.charaId = id;
+      option.setAttribute('aria-label', id === DOGU_CHOICE.id ? '3D土偶アバター' : `${label}（${mode.toUpperCase()}）`);
+      option.setAttribute('aria-pressed', String(currentSettings.selectedAvatar === id && currentSettings.selectedAvatarMode === mode));
+      const preview = document.createElement('img');
+      preview.src = new URL(`../chara/${file}`, import.meta.url).href;
+      preview.alt = '';
+      preview.loading = 'lazy';
+      option.appendChild(preview);
+      if (id === DOGU_CHOICE.id) {
+        const badge = document.createElement('span');
+        badge.textContent = '土偶';
+        option.appendChild(badge);
+      }
+      option.onclick = () => {
+        avatarGrid.querySelectorAll('.avatar-option').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
+        option.setAttribute('aria-pressed', 'true');
+        currentSettings.selectedAvatar = id;
+        currentSettings.selectedAvatarMode = mode;
+        if (callbacks.onAvatarChange) callbacks.onAvatarChange(id, mode);
+      };
+      avatarGrid.appendChild(option);
+    }
+  }
+  tab3d.onclick = () => { if (mode !== '3d') { mode = '3d'; drawAvatarChoices(); } };
+  tab2d.onclick = () => { if (mode !== '2d') { mode = '2d'; drawAvatarChoices(); } };
+  drawAvatarChoices();
 
   // --- 背景
   const bgSelection = document.getElementById('background-selection');
@@ -738,7 +713,15 @@ function createSettingsUI() {
       background: linear-gradient(135deg, #ff66ff 0%, #66ffff 100%);
     }
     .toggle-switch input:checked + .toggle-slider:before { transform: translateX(20px); }
-    .avatar-option:hover { transform: scale(1.05); box-shadow: 0 0 10px rgba(255,102,255,0.5); }
+    .avatar-mode { display:flex; gap:8px; margin-bottom:8px; }
+    .avatar-mode button { min-height:44px; flex:1; border-radius:6px; border:1px solid #716078; background:#27242f; color:white; font-size:13px; cursor:pointer; }
+    .avatar-mode button[aria-pressed="true"] { border-color:#ff88ff; background:#513550; }
+    .avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+    .avatar-option { position:relative; display:block; width:100%; aspect-ratio:1; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#32303a; color:#fff; cursor:pointer; }
+    .avatar-option img { display:block; width:100%; height:100%; object-fit:contain; }
+    .avatar-option span { position:absolute; right:0; bottom:0; padding:1px 3px; background:#1f1b24; font-size:10px; }
+    .avatar-option[aria-pressed="true"] { border-color:#ff88ff; }
+    .avatar-option:focus-visible, .avatar-mode button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
     .bg-option:hover { transform: scale(1.05); box-shadow: 0 0 10px rgba(102,255,255,0.5); }
     #agora-mode-select option { background: #222; }
   `;

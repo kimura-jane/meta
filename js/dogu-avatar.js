@@ -58,8 +58,8 @@ export function createDogu(THREE) {
   return model;
 }
 
-export function updateDogu(avatar, delta) {
-  const model = avatar?.userData.dogu;
+export function updateAvatarMotion(avatar, delta) {
+  const model = avatar?.userData.meshAvatar;
   if (!model?.visible) return;
   const m = model.userData.motion;
   const { x, z } = avatar.position;
@@ -78,14 +78,12 @@ export function updateDogu(avatar, delta) {
   m.swing = moving ? Math.min(0.55, m.swing + 4 * delta) : m.swing * Math.exp(-8 * delta);
   m.phase += delta * 9;
   const stride = Math.sin(m.phase) * m.swing;
-  m.arms[0].rotation.x = -stride;
-  m.arms[1].rotation.x = stride;
-  m.legs[0].rotation.x = stride;
-  m.legs[1].rotation.x = -stride;
+  m.arms.forEach((arm,i) => arm.rotation.x = (m.armBase?.[i] ?? 0) + stride * (i % 2 ? 1 : -1));
+  m.legs.forEach((leg,i) => leg.rotation.x = stride * (m.strideSign?.[i] ?? (i % 2 ? -1 : 1)));
 }
 
-export function setDoguSpotlight(avatar, on) {
-  const model = avatar?.userData.dogu;
+export function setModelSpotlight(avatar, on) {
+  const model = avatar?.userData.meshAvatar;
   if (!model) return;
   model.traverse(node => {
     if (node.isMesh) node.material.emissiveIntensity = on ? 0.72 : 0.40;

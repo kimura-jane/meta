@@ -1,0 +1,277 @@
+import { createDogu } from './dogu-avatar.js?v=avatars-2';
+
+export function createCatalogModel(T, choice) {
+  if (choice.kind==='dogu') {
+    const model=createDogu(T);
+    model.userData.catalogId=choice.id;
+    return model;
+  }
+  const root=new T.Group();
+  root.name='catalogModel';
+  root.userData.catalogId=choice.id;
+  const parts={ arms:[], legs:[], strideSign:[] };
+  const mats=new Map();
+  const geos={
+    orb:new T.SphereGeometry(1,12,9),
+    block:new T.BoxGeometry(2,2,2),
+    cone:new T.ConeGeometry(1,2,5),
+    tube:new T.CylinderGeometry(1,1,2,12),
+    ring:new T.TorusGeometry(1,0.14,5,12),
+    poly:new T.IcosahedronGeometry(1,1)
+  };
+  const extras=[];
+  const white=0xfff3e4, black=0x231d24, red=0xee4050;
+  const mesh=(p,c,x,y,z,a,b,d,shape='orb')=>{
+    if(!mats.has(c)) mats.set(c,new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.34,roughness:0.88}));
+    const m=new T.Mesh(typeof shape==='string'?geos[shape]:shape,mats.get(c));
+    m.position.set(x,y,z);m.scale.set(a,b,d);p.add(m);return m;
+  };
+  const joint=(x,y,z=0)=>{ const p=new T.Group();p.position.set(x,y,z);root.add(p);return p; };
+  const cone=(p,c,x,y,z,a,b,d,rz=0,rx=0)=>{const m=mesh(p,c,x,y,z,a,b,d,'cone');m.rotation.set(rx,0,rz);return m;};
+  function eyes(p,x,y,z,r=0.035,col=black) {
+    for (const sign of [-1,1]) {
+      mesh(p,white,x+sign*r*1.7,y,z,r*.85,r*.78,r*.24);
+      mesh(p,col,x+sign*r*1.7,y,z+r*.15,r*.53,r*.63,r*.25);
+    }
+  }
+  function tinyLegs(pants, shoes, y=.47, x=.18) {
+    for (const s of [-1,1]) {
+      const leg=joint(x*s,y);
+      mesh(leg,pants,0,-y*.42,0,.098,y*.45,.10);
+      mesh(leg,shoes,0,-y+.067,.042,.105,.067,.151);
+      parts.legs.push(leg);parts.strideSign.push(-s);
+    }
+  }
+  function digits(value, color) {
+    const patterns={0:'abcfed',1:'bc',5:'afgcd'};
+    const slots={a:[0,.078,.022,.009],g:[0,0,.022,.009],d:[0,-.078,.022,.009],f:[-.027,.039,.008,.035],b:[.027,.039,.008,.035],e:[-.027,-.039,.008,.035],c:[.027,-.039,.008,.035]};
+    [...String(value)].forEach((n,i,a)=>{
+      const x=(i-(a.length-1)/2)*.076;
+      for (const side of [1,-1]) {
+        for (const seg of patterns[n]||'') {
+          const [off,y,w,h]=slots[seg];
+          mesh(root,color,(x+off)*side,1.22+y,side*.202,w,h,.009,'block');
+        }
+      }
+    });
+  }
+  function person(c) {
+    const hd=c.cute ? .246 : .177, hy=c.cute ? 1.70 : 1.727;
+    const sport=c.style==='sport', skirt=c.style==='panda'||c.style==='dress';
+    mesh(root,c.shirt,0,1.18,0,.235,.31,.173);
+    mesh(root,c.pants,0,.89,0,.212,.141,.147);
+    mesh(root,c.skin,0,1.51,0,.083,.105,.082,'tube');
+    mesh(root,c.skin,0,hy,.027,hd,hd*1.15,hd*.80);
+    mesh(root,c.hair,0,hy+hd*.29,-.021,hd*1.035,hd*(c.buzz ? .66 : .90),hd*.88);
+    // Keep the front of the face uncovered while preserving the hair silhouette.
+    mesh(root,c.skin,0,hy-.035,hd*.34,hd*.80,hd*.85,hd*.65);
+    if (!c.buzz) {
+      const fringe=mesh(root,c.hair,hd*.16,hy+hd*.63,hd*.51,hd*.89,hd*.36,hd*.43);
+      fringe.rotation.z=-.21;
+    }
+    eyes(root,0,hy-.002,hd*.91,c.cute ? .051 : .031);
+    mesh(root,c.skin,0,hy-.052,hd*.99,.029,.042,.033);
+    mesh(root,0x7e4647,0,hy-.104,hd*.88,.035,.011,.018);
+    for(const s of [-1,1]){
+      mesh(root,c.skin,s*hd*.96,hy-.016,0,.033,.057,.034);
+      if (c.long||c.style==='panda'||c.style==='dress') {
+        const t=mesh(root,c.hair,s*hd*.83,1.47,-.055,.096,.32,.105);
+        t.rotation.z = s*.19;
+      }
+      if (c.twin) mesh(root,c.hair,s*.19,1.86,-.03,.115,.135,.106);
+      if (c.glasses) {
+        mesh(root,black,s*hd*.34,hy+.003,hd*1.03,.063,.032,.018,'block');
+        mesh(root,0xa6b7c3,s*hd*.34+.012,hy+.009,hd*1.14,.032,.015,.004,'block');
+      }
+    }
+    if(c.pony) {
+      const tail=mesh(root,c.hair,.15,1.67,-.22,.103,.29,.097);
+      tail.rotation.z=.55;
+    }
+    if (c.style==='hoodie') {
+      mesh(root,c.shirt,0,1.41,-.101,.182,.145,.112);
+      mesh(root,0xadcf22,0,1.09,.159,.125,.07,.018);
+      for(let i=0;i<5;i++)mesh(root,0xc5d530,Math.sin(i*3)*.14,1.13+i*.041,.16,.035,.03,.012,'poly');
+    } else if (c.style==='panda') {
+      mesh(root,c.shirt,0,1.85,-.069,.254,.169,.223);
+      for(const s of [-1,1]){
+        mesh(root,black,s*.185,1.984,-.04,.072,.075,.062);
+        mesh(root,black,s*.065,1.924,.122,.024,.034,.018);
+      }
+      mesh(root,black,0,1.17,.163,.065,.05,.026);
+      mesh(root,white,0,1.17,.18,.033,.029,.023);
+    } else if(c.style==='suit') {
+      mesh(root,white,0,1.282,.17,.083,.166,.014,'block');
+      mesh(root,c.accent,0,1.27,.195,.027,.119,.015,'block');
+      for(const s of [-1,1]){
+        const lapel=mesh(root,c.pants,s*.105,1.292,.165,.036,.13,.025,'block');
+        lapel.rotation.z=s*.25;
+      }
+    } else if(sport) {
+      for(const sign of [-1,1]) {
+        if(c.pattern==='stripes')for(const x of [-.12,0,.12])mesh(root,c.accent,x,1.19,sign*.155,.029,.216,.019,'block');
+        if(c.pattern==='bands')for(const y of [1.11,1.21,1.31])mesh(root,c.accent,0,y,sign*.161,.172,.019,.018,'block').rotation.z=.17;
+        if(c.pattern==='fleck')for(let i=0;i<7;i++)mesh(root,c.accent,Math.sin(i*3.3)*.16,1.02+i*.051,sign*.158,.041,.019,.015,'block').rotation.z=(i%3-1)*.48;
+      }
+      if(c.number) digits(c.number,c.style==='sport'&&c.accent===0xec4866?white:c.accent);
+    }
+    tinyLegs(c.pants,c.shoes,.86,.118);
+    for(const leg of parts.legs){
+      if(sport){
+        mesh(leg,c.skin,0,-.37,0,.092,.15,.104);
+        mesh(leg,c.socks,0,-.62,0,.089,.15,.1,'tube');
+        mesh(leg,c.pants,0,-.166,0,.108,.192,.116,'block');
+      }
+    }
+    if(skirt) {
+      const length=c.style === 'dress' ? .48 : .21;
+      const gown=new T.CylinderGeometry(.21,.37,length*2,14,1);
+      extras.push(gown);
+      mesh(root,c.style==='dress'?c.shirt:c.pants,0,1.02-length,0,1,1,.72,gown);
+      if(c.style==='panda') {
+        for(let i=0;i<12;i++){const angle=i*Math.PI/6;mesh(root,white,Math.cos(angle)*.347,.64,Math.sin(angle)*.256,.024,.024,.018);}
+      }
+    }
+    for(const s of [-1,1]){
+      const arm=joint(s*.219,1.39);
+      arm.rotation.z=s*(c.pose==='open'?1.31:c.pose==='wave'&&s<0?2.05:c.style === 'dress' ? .29 : .16);
+      mesh(arm,c.shirt,0,-.14,0,.087,.182,.092);
+      mesh(arm,c.style==='suit'||c.style==='panda'||c.style==='hoodie'?c.shirt:c.skin,0,-.29,.01,.068,.107,.074);
+      mesh(arm,c.skin,0,-.397,.019,.064,.089,.068);
+      if(sport) mesh(arm,c.accent,0,-.225,.019,.076,.036,.079,'tube');
+      parts.arms.push(arm);
+    }
+    if(c.ball) {
+      // Ball is attached to the character's side and cannot collide with the venue.
+      const ball=joint(.34,.19,.22);
+      mesh(ball,white,0,0,0,.177,.177,.177,'poly');
+      for(const [x,y,z] of [[0,.145,.085],[.1,.02,.12],[-.09,-.03,.13],[0,0,-.153]])mesh(ball,0x3d5662,x,y,z,.043,.044,.033,'poly');
+    }
+  }
+  function terrier(c){
+    const {fur,back,chibi}=c;
+    mesh(root,back,0,.75,-.14,c.chibi ? .32 : .255,.24,c.chibi ? .40 : .49,'poly');
+    mesh(root,fur,0,.79,.145,.26,.29,.22,'poly');
+    const scale=chibi?1.13:1;
+    mesh(root,fur,0,1.14,.27,.31*scale,.31*scale,.29,'poly');
+    mesh(root,0xb47b3c,0,1.02,.50,.22,.157,.115,'poly');
+    mesh(root,black,0,1.065,.603,.079,.052,.042,'poly');
+    for(const s of [-1,1]){
+      cone(root,fur,s*.24,1.43,.18,.123,.235,.12,-s*.34);
+      cone(root,0x69462e,s*.244,1.44,.242,.077,.157,.071,-s*.34);
+      mesh(root,black,s*.115,1.19,.523,.053,.052,.041);
+      cone(root,0xaa7846,s*.189,1.245,.456,.085,.16,.094,s*.41,2.63);
+      cone(root,0x7c5631,s*.152,1.006,.56,.094,.12,.065,s*.28,2.85);
+      for(const z of [-.37,.19]){
+        const leg=joint(s*.193,.66,z);
+        mesh(leg,fur,0,-.26,0,.09,.34,.102,'poly');
+        mesh(leg,fur,0,-.585,.05,.108,.075,.134,'poly');
+        parts.legs.push(leg);parts.strideSign.push(s*Math.sign(z));
+      }
+    }
+    const tail=mesh(root,fur,0,.94,-.57,.068,.25,.079,'poly');tail.rotation.x=-.52;
+  }
+  function rocket(){
+    const gold=0xffcb29,deep=0xe9a615;
+    mesh(root,0xe24e21,-.16,1.03,-.21,.23,.64,.273);
+    cone(root,0xf04620,-.16,1.67,-.21,.225,.23,.228);
+    mesh(root,0x32415b,0,.76,.1,.31,.36,.237);
+    mesh(root,gold,0,1.35,.09,.45,.42,.38);
+    for(const s of [-1,1]){
+      mesh(root,deep,s*.178,1.44,.437,.139,.125,.043,'block');
+      mesh(root,white,s*.178,1.44,.48,.093,.084,.02,'block');
+      mesh(root,black,s*.158,1.44,.505,.045,.074,.012,'block');
+      const arm=joint(s*.293,.87,.06);
+      mesh(arm,gold,0,-.12,0,.104,.162,.092);
+      parts.arms.push(arm);
+    }
+    mesh(root,black,.015,1.20,.435,.14,.052,.042);
+    mesh(root,red,.09,1.174,.466,.049,.038,.02);
+    mesh(root,gold,0,.688,.351,.31,.055,.039);
+    mesh(root,deep,0,.689,.4,.082,.073,.027,'ring');
+    tinyLegs(deep,gold,.44,.145);
+  }
+  function rice(){
+    const outline=new T.Shape();
+    outline.moveTo(-.5,.43); outline.quadraticCurveTo(-.61,.57,-.47,.8);
+    outline.lineTo(-.12,1.58);outline.quadraticCurveTo(0,1.78,.12,1.58);
+    outline.lineTo(.47,.8);outline.quadraticCurveTo(.61,.57,.5,.43);
+    outline.quadraticCurveTo(0,.31,-.5,.43);
+    const rounded=new T.ExtrudeGeometry(outline,{depth:.33,bevelEnabled:true,bevelThickness:.085,bevelSize:.085,bevelSegments:3,curveSegments:8});
+    rounded.translate(0,0,-.165);extras.push(rounded);
+    mesh(root,white,0,0,0,1,1,1,rounded);
+    mesh(root,0x3b4534,0,.48,-.027,.53,.13,.22,'block');
+    eyes(root,0,1.14,.262,.055);
+    for(const s of [-1,1]){
+      mesh(root,red,s*.049,.86,.254,.067,.072,.025);
+      const arm=joint(s*.5,.79);
+      mesh(arm,black,0,-.08,0,.042,.14,.043);
+      parts.arms.push(arm);
+    }
+    cone(root,red,0,.795,.255,.094,.071,.03,Math.PI);
+    tinyLegs(black,black,.42,.21);
+  }
+  function armor(){
+    const metal=0x8c1420, gold=0xdbaa57, shadow=0x4d1822, lit=0xabf5ff;
+    mesh(root,metal,0,1.19,0,.24,.33,.168,'poly');
+    mesh(root,gold,0,1.726,0,.17,.208,.146,'poly');
+    mesh(root,metal,0,1.81,-.067,.171,.139,.135,'poly');
+    mesh(root,lit,0,1.29,.181,.07,.068,.023,'poly');
+    mesh(root,shadow,0,1.614,.111,.113,.033,.029,'block');
+    for (const s of [-1,1]){
+      mesh(root,lit,s*.06,1.749,.147,.044,.019,.019,'block');
+      const arm=joint(s*.225,1.37);
+      mesh(arm,metal,0,-.15,0,.092,.19,.098,'poly');
+      mesh(arm,gold,0,-.295,.009,.071,.112,.078,'poly');
+      mesh(arm,metal,0,-.407,0,.075,.071,.075,'poly');
+      parts.arms.push(arm);
+    }
+    tinyLegs(metal,shadow,.89,.115);
+    for(const l of parts.legs)mesh(l,gold,0,-.37,.076,.075,.26,.039,'poly');
+  }
+  function genie(){
+    const pink=0xe390a8,purple=0x663b87,gold=0xd8a635;
+    mesh(root,0xefebdd,0,.78,0,.40,.47,.286);
+    for(const s of [-1,1])mesh(root,0xc9c7d2,s*.20,.75,.17,.06,.315,.068);
+    mesh(root,purple,0,1.22,-.129,.44,.47,.18);
+    mesh(root,pink,0,1.25,.012,.34,.31,.206);
+    mesh(root,pink,0,1.66,.024,.23,.22,.191);
+    const loop=mesh(root,pink,.05,1.90,-.014,.047,.152,.045);loop.rotation.z=.50;
+    eyes(root,0,1.66,.20,.028);
+    mesh(root,black,0,1.56,.191,.077,.028,.021);
+    mesh(root,black,0,1.032,.07,.366,.102,.216);
+    mesh(root,gold,0,1.034,.302,.111,.078,.032,'block');
+    for(const s of [-1,1]){
+      const arm=joint(s*.315,1.34);
+      mesh(arm,pink,0,-.19,0,.107,.216,.096);
+      mesh(arm,gold,0,-.315,0,.11,.075,.103,'tube');
+      parts.arms.push(arm);
+    }
+    tinyLegs(white,gold,.47,.21);
+  }
+  function pixel(){
+    const pink=0xe68cad,rose=0xc9538d,green=0x2f6c43,brown=0xa17145;
+    mesh(root,pink,0,1.47,0,.40,.401,.27,'block');
+    mesh(root,rose,0,1.80,-.02,.32,.085,.267,'block');
+    mesh(root,rose,0,1.23,.04,.315,.08,.254,'block');
+    mesh(root,brown,0,.86,0,.305,.34,.177,'block');
+    mesh(root,0xf4d9b4,0,.971,.18,.135,.103,.018,'block');
+    for(const s of [-1,1]){
+      mesh(root,green,s*.194,1.50,.30,.178,.149,.047,'block');
+      mesh(root,white,s*.194,1.50,.356,.11,.105,.019,'block');
+      mesh(root,black,s*.166,1.50,.379,.055,.098,.019,'block');
+      const arm=joint(s*.32,1.07);
+      mesh(arm,brown,0,-.14,0,.105,.19,.11,'block');
+      parts.arms.push(arm);
+    }
+    mesh(root,green,0,1.515,.343,.094,.035,.053,'block');
+    mesh(root,black,0,1.285,.309,.093,.034,.026,'block');
+    tinyLegs(brown,brown,.52,.17);
+  }
+  ({person,terrier,rocket,rice,armor,genie,pixel})[choice.kind](choice.config);
+  parts.armBase=parts.arms.map(p=>p.rotation.x);
+  Object.assign(parts,{lastX:0,lastZ:0,heading:0,swing:0,phase:0,initialized:false});
+  root.userData.motion=parts;
+  root.userData.release=()=>{Object.values(geos).forEach(g=>g.dispose());extras.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());};
+  return root;
+}

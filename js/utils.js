@@ -2,7 +2,9 @@
 // ユーティリティ・UI・アバター
 // ============================================
 
-import { DOGU_URL, createDogu, setDoguSpotlight } from './dogu-avatar.js';
+import { setModelSpotlight } from './dogu-avatar.js?v=avatars-2';
+import { modelForAvatarUrl } from './avatar-catalog.js?v=avatars-2';
+import { createCatalogModel } from './catalog-models.js?v=avatars-2';
 
 const THREE = window.THREE;
 
@@ -180,14 +182,18 @@ export function setAvatarImage(avatar, imageUrl) {
     const request = {};
     avatar.userData.avatarRequest = request;
 
-    if (imageUrl === DOGU_URL) {
-        if (!avatar.userData.dogu) {
-            avatar.userData.dogu = createDogu(THREE);
-            avatar.add(avatar.userData.dogu);
+    const choice = modelForAvatarUrl(imageUrl);
+    if (choice) {
+        if (avatar.userData.meshAvatar?.userData.catalogId !== choice.id) {
+            removeModel(avatar);
+            avatar.userData.meshAvatar = createCatalogModel(THREE, choice);
+            avatar.add(avatar.userData.meshAvatar);
         }
-        avatar.userData.dogu.userData.motion.initialized = false;
-        avatar.userData.dogu.visible = true;
-        setDoguSpotlight(avatar, avatar.userData.spotlit);
+        avatar.userData.meshAvatar.userData.motion.initialized = false;
+        setModelSpotlight(avatar, avatar.userData.spotlit);
+        imagePlane.material.map?.dispose();
+        imagePlane.material.map = null;
+        imagePlane.material.needsUpdate = true;
         imagePlane.visible = false;
         body.visible = head.visible = false;
         avatar.userData.hasImage = false;
@@ -208,13 +214,21 @@ export function setAvatarImage(avatar, imageUrl) {
         imagePlane.material.map = texture;
         imagePlane.material.needsUpdate = true;
         imagePlane.visible = true;
-        if (avatar.userData.dogu) avatar.userData.dogu.visible = false;
+        removeModel(avatar);
         body.visible = head.visible = false;
         avatar.userData.hasImage = true;
         setAvatarSpotlight(avatar, avatar.userData.spotlit);
     }, undefined, (error) => {
         if (avatar.userData.avatarRequest === request) debugLog(`アバター画像読み込み失敗: ${error}`, 'warn');
     });
+}
+
+function removeModel(avatar) {
+    const model = avatar.userData.meshAvatar;
+    if (!model) return;
+    avatar.remove(model);
+    model.userData.release();
+    delete avatar.userData.meshAvatar;
 }
 
 export function disposeAvatar(avatar) {
@@ -227,7 +241,7 @@ export function disposeAvatar(avatar) {
             node.material.dispose();
         }
     }
-    avatar.userData.dogu?.userData.release();
+    removeModel(avatar);
 }
 
 // --------------------------------------------
@@ -235,7 +249,7 @@ export function disposeAvatar(avatar) {
 // --------------------------------------------
 export function setAvatarSpotlight(avatar, isLit) {
     avatar.userData.spotlit = !!isLit;
-    setDoguSpotlight(avatar, isLit);
+    setModelSpotlight(avatar, isLit);
     const body = avatar.getObjectByName('avatarBody');
     const head = avatar.getObjectByName('avatarHead');
     const imagePlane = avatar.getObjectByName('avatarImage');

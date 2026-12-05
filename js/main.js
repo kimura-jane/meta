@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=avatars-3';
+} from './venue.js?v=avatars-4';
 
 import {
   connectToPartyKit,
@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=avatars-3';
+} from './connection.js?v=avatars-4';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=avatars-3';
+} from './settings.js?v=avatars-4';
 
 import {
   createAvatar,
@@ -56,10 +56,10 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=avatars-3';
+} from './utils.js?v=avatars-4';
 
-import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-3';
-import { avatarUrl } from './avatar-catalog.js?v=avatars-3';
+import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-4';
+import { avatarUrl } from './avatar-catalog.js?v=avatars-4';
 
 // Three.js
 let scene, camera, renderer;
@@ -919,6 +919,10 @@ async function init() {
       const imageUrl = avatarUrl(id, mode);
       if (!imageUrl) return;
       setAvatarImage(myAvatar, imageUrl);
+      // Show the face immediately after choosing a model, even after orbiting.
+      // The normal movement animation takes over as soon as the player walks.
+      const model = myAvatar.userData.meshAvatar;
+      if (model) model.rotation.y = model.userData.motion.heading = cameraAngleX;
       myAvatarUrl = imageUrl;
       sendAvatarChange(imageUrl);
       showNotification(`アバターを変更しました`, 'success');

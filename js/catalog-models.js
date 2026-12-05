@@ -1,5 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-3';
-import { addAvatarReference } from './avatar-reference.js?v=avatars-3';
+import { createDogu } from './dogu-avatar.js?v=avatars-4';
+import { addAvatarReference } from './avatar-reference.js?v=avatars-4';
 
 export function createCatalogModel(T, choice) {
   if (choice.kind==='dogu') {
@@ -77,11 +77,28 @@ export function createCatalogModel(T, choice) {
       const fringe=mesh(root,c.hair,hd*.16,hy+hd*.73,hd*.51,hd*.89,hd*.36,hd*.43);
       fringe.rotation.z=-.21;
     }
-    photoOver('face',()=>{
-      eyes(root,0,hy-.002,hd*.91,c.cute ? .051 : .031);
-      mesh(root,c.skin,0,hy-.052,hd*.99,.029,.042,.033);
-      mesh(root,0x7e4647,0,hy-.104,hd*.88,.035,.011,.018);
-    });
+    // Keep facial landmarks as real geometry even after the artwork loads.
+    // Place them just outside the face surface so they also read at room scale.
+    const feature=(name,color,x,y,z,w,h,d)=>{
+      const part=mesh(root,color,x,y,z,w,h,d);
+      part.name=name;
+      return part;
+    };
+    const eyeY=hy+hd*.09;
+    const eyeSpacing=hd*(c.cute ? .38 : .34);
+    const eyeW=hd*(c.cute ? .23 : .19);
+    if(!c.glasses) {
+      for(const side of [-1,1]){
+        const x=side*eyeSpacing;
+        const iris=c.twin?0x3d5e36:black;
+        feature('faceEyeWhite',c.cute?white:0xe8d7c8,x,eyeY,hd*1.005,eyeW,hd*.102,hd*.064);
+        feature('facePupil',iris,x,eyeY,hd*1.063,eyeW*.60,hd*.117,hd*.031);
+        const brow=feature('faceBrow',c.hair,x,eyeY+hd*.183,hd*.994,eyeW,hd*.038,hd*.041);
+        brow.rotation.z=-side*.08;
+      }
+    }
+    feature('faceNose',c.skin,0,hy-hd*.26,hd*1.017,hd*.12,hd*.137,hd*.13);
+    feature('faceMouth',c.skin < 0xa06050 ? 0x321b22 : 0x774349,0,hy-hd*.55,hd*.997,hd*.213,hd*.048,hd*.043);
     for(const s of [-1,1]){
       mesh(root,c.skin,s*hd*.96,hy-.016,0,.033,.057,.034);
       if (c.long||c.style==='panda'||c.style==='dress') {
@@ -89,10 +106,11 @@ export function createCatalogModel(T, choice) {
         t.rotation.z = s*.19;
       }
       if (c.twin) mesh(root,c.hair,s*.19,1.86,-.03,.115,.135,.106);
-      if (c.glasses) photoOver('face',()=>{
-        mesh(root,black,s*hd*.34,hy+.003,hd*1.03,.063,.032,.018,'block');
-        mesh(root,0xa6b7c3,s*hd*.34+.012,hy+.009,hd*1.14,.032,.015,.004,'block');
-      });
+      if (c.glasses) {
+        const lens=mesh(root,black,s*hd*.34,eyeY,hd*1.04,.064,.032,.023,'block');
+        lens.name='facePupil';
+        mesh(root,0xa6b7c3,s*hd*.34+.012,eyeY+.006,hd*1.18,.032,.015,.004,'block');
+      }
     }
     if(c.pony) {
       const tail=mesh(root,c.hair,.15,1.67,-.22,.103,.29,.097);
@@ -252,10 +270,8 @@ export function createCatalogModel(T, choice) {
     ref('coat',mesh(root,pink,0,1.25,.012,.34,.31,.206));
     ref('face',mesh(root,pink,0,1.66,.024,.23,.22,.191));
     const loop=mesh(root,pink,.05,1.90,-.014,.047,.152,.045);loop.rotation.z=.50;
-    photoOver('face',()=>{
-      eyes(root,0,1.66,.20,.028);
-      mesh(root,black,0,1.56,.191,.077,.028,.021);
-    });
+    eyes(root,0,1.665,.221,.033);
+    mesh(root,0x472633,0,1.555,.208,.067,.024,.036);
     mesh(root,black,0,1.032,.07,.366,.102,.216);
     mesh(root,gold,0,1.034,.302,.111,.078,.032,'block');
     for(const s of [-1,1]){

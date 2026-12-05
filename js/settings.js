@@ -2,8 +2,8 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-3';
-import { AVATAR_CATALOG, DOGU_CHOICE } from './avatar-catalog.js?v=avatars-3';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-4';
+import { AVATAR_CATALOG, DOGU_CHOICE } from './avatar-catalog.js?v=avatars-4';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },

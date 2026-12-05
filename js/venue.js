@@ -2,7 +2,7 @@
 // 会場装飾（Three.js）
 // ============================================
 
-import { debugLog } from './utils.js?v=avatars-3';
+import { debugLog } from './utils.js?v=avatars-4';
 
 const THREE = window.THREE;
 

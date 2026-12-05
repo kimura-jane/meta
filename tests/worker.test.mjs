@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+
+const base = 'ws://127.0.0.1:8787/parties/main/main-stage';
+const origin = 'https://kimura-jane.github.io';
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+function connect(name) {
+  const ws = new WebSocket(base + '?name=' + encodeURIComponent(name), { origin });
+  const queue = [];
+  ws.on('message', data => queue.push(JSON.parse(data.toString())));
+  ws.on('error', () => {});
+  return {
+    ws, queue,
+    send(type, extra = {}) { ws.send(JSON.stringify({ type, ...extra })); },
+    async next(type, predicate = () => true) {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const i = queue.findIndex(m => m.type === type && predicate(m));
+        if (i >= 0) return queue.splice(i, 1)[0];
+        if (ws.readyState === WebSocket.CLOSED) throw new Error('Socket closed waiting for ' + type);
+        await delay(20);
+      }
+      throw new Error('Timeout: ' + type);
+    }
+  };
+}
+
+test('public access, host auth, chat, motion, stage permissions, private room', async () => {
+  const health = await fetch('http://127.0.0.1:8787/health');
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).protocol, 1);
+  const a = connect('host-test'), b = connect('guest-test');
+  let c;
+  try {
+    const ai = await a.next('initMin'), bi = await b.next('initMin');
+    assert.notEqual(ai.yourId, bi.yourId);
+    await a.next('init'); await b.next('init');
+    b.send('hostAuth', { password: 'wrong-test-password' });
+    assert.equal((await b.next('hostAuthResult')).ok, false);
+    b.send('announce', { message: 'unauthorized' });
+    assert.equal((await b.next('error')).code, 'NOT_HOST');
+    a.send('hostAuth', { password: 'local-test-host' });
+    assert.equal((await a.next('hostAuthResult')).ok, true);
+    b.send('chat', { message: 'chat-test', name: 'forged-name' });
+    const chat = await a.next('chat');
+    assert.equal(chat.message, 'chat-test');
+    assert.equal(chat.name, 'guest-test');
+    b.send('position', { x: 1, y: 0, z: 2 });
+    assert.equal((await a.next('position')).x, 1);
+    b.send('requestSpeak');
+    const req = await a.next('speakRequest');
+    a.send('approveSpeak', { userId: req.userId });
+    await b.next('speakApproved');
+    a.send('kickSpeaker', { userId: req.userId });
+    await b.next('kicked');
+    a.send('setSecretMode', { value: true });
+    await b.next('secretModeChanged', m => m.value === true);
+    assert.equal((await b.next('initMin')).authRequired, true);
+    c = connect('locked-test');
+    assert.equal((await c.next('initMin')).authRequired, true);
+    b.send('chat', { message: 'blocked-test' });
+    await delay(200);
+    assert.ok(!a.queue.some(m => m.type === 'chat' && m.message === 'blocked-test'));
+    c.send('auth', { password: 'local-test-room' });
+    await c.next('authOk');
+    c.send('requestInit', { userName: 'locked-test' });
+    await c.next('init');
+    a.send('disableSecretMode');
+    await c.next('secretModeChanged', m => m.value === false);
+  } finally {
+    for (const client of [a,b,c]) if (client) client.ws.terminate();
+  }
+});

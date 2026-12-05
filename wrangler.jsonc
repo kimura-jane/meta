@@ -1,0 +1,26 @@
+{
+  "name": "jomon-meta",
+  "main": "party/server.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "Main",
+        "class_name": "MetaRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "MetaRoom"
+      ]
+    }
+  ]
+}

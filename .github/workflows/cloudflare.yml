@@ -1,0 +1,66 @@
+name: Cloudflare realtime server
+on:
+  push:
+    branches: [migration/cloudflare-workers]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: meta-cloudflare-worker
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - name: Local WebSocket integration tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --no-install wrangler dev --local --port 8787 --persist-to "$RUNNER_TEMP/meta-test-state" --var HOST_PASSWORD:local-test-host --var ROOM_PASSWORD:local-test-room > "$RUNNER_TEMP/meta-worker.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:8787/health >/dev/null; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/meta-worker.log"; exit 1; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8787/health >/dev/null
+          npm test
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Deploy Worker with server-side secrets
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HOSTPASS: ${{ secrets.HOSTPASS }}
+          ROOMPASS: ${{ secrets.ROOMPASS }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$HOSTPASS" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and HOSTPASS are required"
+            exit 1
+          fi
+          if [ "${#HOSTPASS}" -lt 8 ]; then
+            echo "::error::HOSTPASS must be at least 8 characters"
+            exit 1
+          fi
+          umask 077
+          secret_file="$(mktemp "$RUNNER_TEMP/meta-secrets.XXXXXX.json")"
+          trap 'rm -f "$secret_file"' EXIT
+          node -e 'const fs = require("node:fs"); const values = {HOST_PASSWORD:process.env.HOSTPASS}; if (process.env.ROOMPASS) { if (process.env.ROOMPASS.length < 8 || process.env.ROOMPASS === process.env.HOSTPASS) { console.error("ROOMPASS must be distinct and at least 8 characters"); process.exit(1); } values.ROOM_PASSWORD=process.env.ROOMPASS; } fs.writeFileSync(process.argv[1], JSON.stringify(values), {mode:0o600});' "$secret_file"
+          npx --no-install wrangler deploy --secrets-file "$secret_file"

@@ -2,7 +2,18 @@
   "name": "meta",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "test": "node --test tests/worker.test.mjs",
+    "deploy": "wrangler deploy"
+  },
   "dependencies": {
-    "partykit": "0.0.110"
+    "partyserver": "0.5.10"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0",
+    "ws": "8.23.1"
   }
 }

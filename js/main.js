@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=ui-20261205';
+} from './connection.js?v=password-20261205';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=ui-20261205';
+} from './settings.js?v=password-20261205';
 
 import {
   createAvatar,
@@ -249,6 +249,9 @@ function ensureAuthOverlay() {
   authOverlayInput.type = 'password';
   authOverlayInput.placeholder = '入室パスワード';
   authOverlayInput.autocomplete = 'current-password';
+  authOverlayInput.autocapitalize = 'none';
+  authOverlayInput.spellcheck = false;
+  authOverlayInput.setAttribute('aria-label', '入室パスワード');
   authOverlayInput.style.cssText = `
     width: 100%;
     box-sizing: border-box;
@@ -309,6 +312,9 @@ function ensureAuthOverlay() {
   hostOverlayInput.type = 'password';
   hostOverlayInput.placeholder = '主催者パスワード';
   hostOverlayInput.autocomplete = 'current-password';
+  hostOverlayInput.autocapitalize = 'none';
+  hostOverlayInput.spellcheck = false;
+  hostOverlayInput.setAttribute('aria-label', '主催者パスワード');
   hostOverlayInput.style.cssText = `
     width: 100%;
     box-sizing: border-box;
@@ -362,10 +368,11 @@ function ensureAuthOverlay() {
     }
     setAuthOverlayMessage('認証中...');
     debugLog(`[AuthOverlay] 入室認証送信`, 'info');
-    sendAuth(pass);
+    if (!sendAuth(pass)) setAuthOverlayMessage('接続を確認して、もう一度入室してください');
   }
 
   function tryHostAuth() {
+    if (hostOverlayLoginBtn.disabled) return;
     const pass = (hostOverlayInput.value || '').trim();
     if (!pass) {
       setAuthOverlayMessage('主催者パスワードを入力してください');
@@ -375,7 +382,10 @@ function ensureAuthOverlay() {
     hostOverlayLoginBtn.textContent = '認証中...';
     hostOverlayLoginBtn.disabled = true;
     debugLog(`[AuthOverlay] 主催者ログイン送信`, 'info');
-    hostLogin(pass);
+    if (hostLogin(pass) === false) {
+      resetHostOverlayButton();
+      setAuthOverlayMessage('接続を確認して、もう一度認証してください');
+    }
   }
 
   authOverlayEnterBtn.addEventListener('click', (e) => {
@@ -385,7 +395,7 @@ function ensureAuthOverlay() {
   });
 
   authOverlayInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       tryRoomAuth();
     }
@@ -398,7 +408,7 @@ function ensureAuthOverlay() {
   });
 
   hostOverlayInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
       e.preventDefault();
       tryHostAuth();
     }
@@ -439,15 +449,12 @@ function showAuthOverlay() {
     hostOverlayWrap.style.display = secretMode ? 'block' : 'none';
   }
 
-  resetHostOverlayButton();
-
-  setTimeout(() => {
-    if (authOverlayInput) authOverlayInput.focus();
-  }, 50);
+  // Keep the current input and keyboard focus across repeated server updates.
+  // On mobile, let the user choose which password field to focus.
 }
 
 function hideAuthOverlay() {
-  if (!authOverlay) return;
+  if (!authOverlay || authOverlay.style.display === 'none') return;
   authOverlay.style.display = 'none';
   setAuthOverlayMessage('');
   if (authOverlayInput) authOverlayInput.value = '';
@@ -1066,6 +1073,7 @@ function setupConnection() {
       debugLog(`[Callback] onHostAuthResult: ok=${data?.ok} isHost=${data?.isHost} isAuthed=${data?.isAuthed}`, data?.ok ? 'success' : 'warn');
       
       if (data?.ok) {
+        if (hostOverlayInput) hostOverlayInput.value = '';
         isHost = true;
         if (data.isAuthed !== undefined) isAuthed = !!data.isAuthed;
         setAuthOverlayMessage('');

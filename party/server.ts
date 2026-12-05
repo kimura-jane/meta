@@ -1,14 +1,13 @@
-// ============================================
-// server.ts - PartyKit サーバー（Agora対応版）
-// ============================================
+// Cloudflare Workers / PartyServer room. Wire protocol retained for existing clients.
 
-import type * as Party from "partykit/server";
+import { Server, routePartykitRequest } from "partyserver";
+import type { Connection, ConnectionContext } from "partyserver";
+
+type Env = { Main: DurableObjectNamespace<MetaRoom>; HOST_PASSWORD?: string; ROOM_PASSWORD?: string };
 
 // --------------------------------------------
 // 定数
 // --------------------------------------------
-const DEV_FALLBACK_HOST_PASSWORD = "jomon2026";
-const DEV_FALLBACK_ROOM_PASSWORD = "jomon2026";
 
 // --------------------------------------------
 // 型定義
@@ -42,8 +41,13 @@ interface PinnedComment {
 // --------------------------------------------
 // サーバークラス
 // --------------------------------------------
-export default class Server implements Party.Server {
-  constructor(readonly room: Party.Room) {}
+export class MetaRoom extends Server<Env> {
+  // This room retains live session state in memory; do not enable hibernation.
+  static options = { hibernate: false };
+
+  async onStart() {
+    this.secretMode = (await this.ctx.storage.get<boolean>('secretMode')) === true;
+  }
 
   // 状態
   users: Map<string, User> = new Map();
@@ -54,7 +58,32 @@ export default class Server implements Party.Server {
   secretMode: boolean = false;
   authed: Set<string> = new Set();
   joined: Set<string> = new Set();
-  authFail: Map<string, number> = new Map();
+  authFail = new Map<string, { count: number; until: number }>();
+  connectionIPs = new Map<string, string>();
+  ipFailures = new Map<string, { count: number; until: number }>();
+  lastPosition = new Map<string, number>();
+
+  private isAuthLimited(id: string): boolean {
+    const now = Date.now();
+    const local = this.authFail.get(id);
+    const ip = this.connectionIPs.get(id);
+    const shared = ip ? this.ipFailures.get(ip) : undefined;
+    return !!((local && local.until > now && local.count >= 5) || (shared && shared.until > now && shared.count >= 20));
+  }
+
+  private recordAuthFailure(id: string): number {
+    const now = Date.now();
+    const bump = (map: Map<string, { count: number; until: number }>, key: string) => {
+      const prev = map.get(key);
+      const value = prev && prev.until > now ? { count: prev.count + 1, until: prev.until } : { count: 1, until: now + 600000 };
+      map.set(key, value);
+      return value.count;
+    };
+    for (const [key, value] of this.ipFailures) if (value.until <= now) this.ipFailures.delete(key);
+    const ip = this.connectionIPs.get(id);
+    if (ip) bump(this.ipFailures, ip);
+    return bump(this.authFail, id);
+  }
   
   brightness: number = 0.6;
   backgroundUrl: string = "";
@@ -65,13 +94,11 @@ export default class Server implements Party.Server {
   // パスワード取得
   // --------------------------------------------
   getHostPassword(): string {
-    const env = this.room.env as Record<string, string | undefined>;
-    return env.HOST_PASSWORD || env["HOST_PASSWORD"] || DEV_FALLBACK_HOST_PASSWORD;
+    return this.env.HOST_PASSWORD || "";
   }
 
   getRoomPassword(): string {
-    const env = this.room.env as Record<string, string | undefined>;
-    return env.ROOM_PASSWORD || env["ROOM_PASSWORD"] || DEV_FALLBACK_ROOM_PASSWORD;
+    return this.env.ROOM_PASSWORD || "";
   }
 
   // --------------------------------------------
@@ -93,11 +120,11 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // メッセージ送信
   // --------------------------------------------
-  send(conn: Party.Connection, data: object) {
+  send(conn: Connection, data: object) {
     conn.send(JSON.stringify(data));
   }
 
-  sendInitMin(conn: Party.Connection) {
+  sendInitMin(conn: Connection) {
     this.send(conn, {
       type: "initMin",
       yourId: conn.id,
@@ -108,7 +135,7 @@ export default class Server implements Party.Server {
     });
   }
 
-  sendFullInit(conn: Party.Connection) {
+  sendFullInit(conn: Connection) {
     const usersObj: Record<string, User> = {};
     this.users.forEach((u, id) => { usersObj[id] = u; });
 
@@ -135,7 +162,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   broadcastAllowed(data: object, excludeId?: string) {
     const msg = JSON.stringify(data);
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.getConnections()) {
       if (conn.id === excludeId) continue;
       if (!this.canAccessContent(conn.id)) continue;
       conn.send(msg);
@@ -144,7 +171,7 @@ export default class Server implements Party.Server {
 
   broadcastPublic(data: object, excludeId?: string) {
     const msg = JSON.stringify(data);
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.getConnections()) {
       if (conn.id === excludeId) continue;
       conn.send(msg);
     }
@@ -152,7 +179,7 @@ export default class Server implements Party.Server {
 
   broadcastToHosts(data: object) {
     const msg = JSON.stringify(data);
-    for (const conn of this.room.getConnections()) {
+    for (const conn of this.getConnections()) {
       if (this.isHost(conn.id)) {
         conn.send(msg);
       }
@@ -162,17 +189,12 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // 接続ヘルパー
   // --------------------------------------------
-  getConnection(id: string): Party.Connection | undefined {
-    for (const conn of this.room.getConnections()) {
-      if (conn.id === id) return conn;
-    }
-    return undefined;
-  }
+
 
   // --------------------------------------------
   // 参加処理
   // --------------------------------------------
-  completeJoin(conn: Party.Connection, userName: string) {
+  completeJoin(conn: Connection, userName: string) {
     if (this.joined.has(conn.id)) {
       this.sendFullInit(conn);
       return;
@@ -201,11 +223,13 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ライフサイクル
   // --------------------------------------------
-  onConnect(conn: Party.Connection, ctx: Party.ConnectionContext) {
+  onConnect(conn: Connection, ctx: ConnectionContext) {
     const url = new URL(ctx.request.url);
-    const userName = url.searchParams.get("name") || "ゲスト";
+    const userName = (url.searchParams.get("name") || "ゲスト").slice(0, 60);
+    const ip = ctx.request.headers.get("CF-Connecting-IP");
+    if (ip) this.connectionIPs.set(conn.id, ip);
 
-    console.log(`[Server] 接続: ${conn.id} (${userName})`);
+    console.log(`[Server] 接続: ${conn.id}`);
 
     this.sendInitMin(conn);
 
@@ -215,7 +239,7 @@ export default class Server implements Party.Server {
     }
   }
 
-  onClose(conn: Party.Connection) {
+  onClose(conn: Connection) {
     console.log(`[Server] 切断: ${conn.id}`);
 
     const user = this.users.get(conn.id);
@@ -226,6 +250,8 @@ export default class Server implements Party.Server {
     this.joined.delete(conn.id);
     this.hosts.delete(conn.id);
     this.authFail.delete(conn.id);
+    this.connectionIPs.delete(conn.id);
+    this.lastPosition.delete(conn.id);
 
     if (user) {
       this.broadcastAllowed({
@@ -239,7 +265,8 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // メッセージ受信
   // --------------------------------------------
-  onMessage(message: string, sender: Party.Connection) {
+  async onMessage(sender: Connection, message: unknown) {
+    if (typeof message !== 'string' || message.length > 16384) return;
     let data: any;
     try {
       data = JSON.parse(message);
@@ -248,6 +275,7 @@ export default class Server implements Party.Server {
       return;
     }
 
+    if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
     const type = data.type;
 
     switch (type) {
@@ -265,10 +293,10 @@ export default class Server implements Party.Server {
         this.handleHostLogout(sender);
         break;
       case "disableSecretMode":
-        this.handleDisableSecretMode(sender);
+        await this.handleDisableSecretMode(sender);
         break;
       case "setSecretMode":
-        this.handleSetSecretMode(sender, data);
+        await this.handleSetSecretMode(sender, data);
         break;
       case "position":
         this.handlePosition(sender, data);
@@ -326,7 +354,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 初期化リクエスト
   // --------------------------------------------
-  handleRequestInit(conn: Party.Connection, data: any) {
+  handleRequestInit(conn: Connection, data: any) {
     const userName = data.userName || "ゲスト";
 
     if (this.secretMode && !this.isAuthed(conn.id)) {
@@ -340,15 +368,18 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 入室認証
   // --------------------------------------------
-  handleAuth(conn: Party.Connection, data: any) {
+  handleAuth(conn: Connection, data: any) {
     const password = data.password || "";
     const roomPassword = this.getRoomPassword();
 
-    if (password === roomPassword) {
+    if (this.isAuthLimited(conn.id)) { this.send(conn, { type: 'authNg' }); return; }
+    if (roomPassword && typeof password === 'string' && password === roomPassword) {
       this.authed.add(conn.id);
+      this.authFail.delete(conn.id);
       this.send(conn, { type: "authOk" });
       console.log(`[Server] 入室認証成功: ${conn.id}`);
     } else {
+      this.recordAuthFailure(conn.id);
       this.send(conn, { type: "authNg" });
       console.log(`[Server] 入室認証失敗: ${conn.id}`);
     }
@@ -357,13 +388,19 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 主催者認証
   // --------------------------------------------
-  handleHostAuth(conn: Party.Connection, data: any) {
+  handleHostAuth(conn: Connection, data: any) {
     const password = data.password || "";
     const hostPassword = this.getHostPassword();
 
-    const fails = this.authFail.get(conn.id) || 0;
-
-    if (password === hostPassword) {
+    if (this.isAuthLimited(conn.id)) {
+      this.send(conn, { type: 'hostAuthResult', ok: false, reason: '認証回数の上限です。しばらくしてから再試行してください', isHost: this.isHost(conn.id), isAuthed: this.isAuthed(conn.id) });
+      return;
+    }
+    if (!hostPassword) {
+      this.send(conn, { type: 'hostAuthResult', ok: false, reason: '主催者パスワード未設定', isHost: false, isAuthed: this.isAuthed(conn.id) });
+      return;
+    }
+    if (typeof password === 'string' && password === hostPassword) {
       this.hosts.add(conn.id);
       this.authed.add(conn.id);
       this.authFail.delete(conn.id);
@@ -382,8 +419,8 @@ export default class Server implements Party.Server {
       this.completeJoin(conn, userName);
 
     } else {
-      const newFails = fails + 1;
-      this.authFail.set(conn.id, newFails);
+      const newFails = this.recordAuthFailure(conn.id);
+      this.hosts.delete(conn.id);
 
       this.send(conn, {
         type: "hostAuthResult",
@@ -401,7 +438,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 主催者ログアウト
   // --------------------------------------------
-  handleHostLogout(conn: Party.Connection) {
+  handleHostLogout(conn: Connection) {
     this.hosts.delete(conn.id);
 
     this.send(conn, {
@@ -418,12 +455,13 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 秘密会議モード解除
   // --------------------------------------------
-  handleDisableSecretMode(conn: Party.Connection) {
+  async handleDisableSecretMode(conn: Connection) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
     }
 
+    await this.ctx.storage.put('secretMode', false);
     this.secretMode = false;
 
     this.broadcastPublic({
@@ -432,7 +470,7 @@ export default class Server implements Party.Server {
     });
 
     // 未参加者を参加させる
-    for (const c of this.room.getConnections()) {
+    for (const c of this.getConnections()) {
       if (!this.joined.has(c.id)) {
         this.authed.add(c.id);
         this.completeJoin(c, "ゲスト");
@@ -445,22 +483,30 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 秘密会議モード設定
   // --------------------------------------------
-  handleSetSecretMode(conn: Party.Connection, data: any) {
+  async handleSetSecretMode(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
     }
 
     const newValue = !!data.value;
+    if (newValue && !this.getRoomPassword()) {
+      this.send(conn, { type: 'error', code: 'ROOM_PASSWORD_NOT_CONFIGURED' });
+      this.sendInitMin(conn);
+      return;
+    }
+    await this.ctx.storage.put('secretMode', newValue);
     this.secretMode = newValue;
 
     if (newValue) {
       // 秘密会議モードON: 主催者以外の認証を解除
-      for (const c of this.room.getConnections()) {
+      for (const c of this.getConnections()) {
         if (!this.isHost(c.id)) {
           this.authed.delete(c.id);
           this.joined.delete(c.id);
           this.users.delete(c.id);
+          this.speakers.delete(c.id);
+          this.speakRequests.delete(c.id);
         }
       }
     }
@@ -469,6 +515,7 @@ export default class Server implements Party.Server {
       type: "secretModeChanged",
       value: newValue
     });
+    for (const c of this.getConnections()) this.sendInitMin(c);
 
     console.log(`[Server] 秘密会議モード変更: ${newValue}`);
   }
@@ -476,8 +523,12 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 位置更新
   // --------------------------------------------
-  handlePosition(conn: Party.Connection, data: any) {
+  handlePosition(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
+    if (![data.x, data.y, data.z].every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100)) return;
+    const now = Date.now();
+    if (now - (this.lastPosition.get(conn.id) || 0) < 45) return;
+    this.lastPosition.set(conn.id, now);
 
     const user = this.users.get(conn.id);
     if (user) {
@@ -498,7 +549,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: アバター変更
   // --------------------------------------------
-  handleAvatarChange(conn: Party.Connection, data: any) {
+  handleAvatarChange(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
     const user = this.users.get(conn.id);
@@ -516,7 +567,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 名前変更
   // --------------------------------------------
-  handleNameChange(conn: Party.Connection, data: any) {
+  handleNameChange(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
     const user = this.users.get(conn.id);
@@ -534,7 +585,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: リアクション
   // --------------------------------------------
-  handleReaction(conn: Party.Connection, data: any) {
+  handleReaction(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
     this.broadcastAllowed({
@@ -548,7 +599,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: チャット
   // --------------------------------------------
-  handleChat(conn: Party.Connection, data: any) {
+  handleChat(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
     this.broadcastAllowed({
@@ -562,7 +613,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 絵文字投げ
   // --------------------------------------------
-  handleEmojiThrow(conn: Party.Connection, data: any) {
+  handleEmojiThrow(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
     const user = this.users.get(conn.id);
@@ -580,7 +631,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: コメントピン留め
   // --------------------------------------------
-  handlePinComment(conn: Party.Connection, data: any) {
+  handlePinComment(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -593,13 +644,13 @@ export default class Server implements Party.Server {
       comment: this.pinnedComment
     });
 
-    console.log(`[Server] ピン留め: ${JSON.stringify(this.pinnedComment)}`);
+    console.log(`[Server] ピン留め`);
   }
 
   // --------------------------------------------
   // ハンドラー: ピン留め解除
   // --------------------------------------------
-  handleUnpinComment(conn: Party.Connection) {
+  handleUnpinComment(conn: Connection) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -617,7 +668,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 登壇リクエスト
   // --------------------------------------------
-  handleRequestSpeak(conn: Party.Connection) {
+  handleRequestSpeak(conn: Connection) {
     if (!this.canAccessContent(conn.id)) return;
 
     if (this.speakers.has(conn.id)) {
@@ -658,7 +709,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 登壇承認
   // --------------------------------------------
-  handleApproveSpeak(conn: Party.Connection, data: any) {
+  handleApproveSpeak(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -703,7 +754,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 登壇拒否
   // --------------------------------------------
-  handleDenySpeak(conn: Party.Connection, data: any) {
+  handleDenySpeak(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -731,7 +782,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 登壇者キック
   // --------------------------------------------
-  handleKickSpeaker(conn: Party.Connection, data: any) {
+  handleKickSpeaker(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -757,7 +808,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 登壇終了
   // --------------------------------------------
-  handleStopSpeak(conn: Party.Connection) {
+  handleStopSpeak(conn: Connection) {
     if (!this.speakers.has(conn.id)) return;
 
     this.speakers.delete(conn.id);
@@ -774,7 +825,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: アナウンス
   // --------------------------------------------
-  handleAnnounce(conn: Party.Connection, data: any) {
+  handleAnnounce(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -785,13 +836,13 @@ export default class Server implements Party.Server {
       message: data.message
     });
 
-    console.log(`[Server] アナウンス: ${data.message}`);
+    console.log(`[Server] アナウンス`);
   }
 
   // --------------------------------------------
   // ハンドラー: 背景変更
   // --------------------------------------------
-  handleBackgroundChange(conn: Party.Connection, data: any) {
+  handleBackgroundChange(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -810,7 +861,7 @@ export default class Server implements Party.Server {
   // --------------------------------------------
   // ハンドラー: 明るさ変更
   // --------------------------------------------
-  handleBrightnessChange(conn: Party.Connection, data: any) {
+  handleBrightnessChange(conn: Connection, data: any) {
     if (!this.isHost(conn.id)) {
       this.send(conn, { type: "error", code: "NOT_HOST" });
       return;
@@ -826,3 +877,17 @@ export default class Server implements Party.Server {
     console.log(`[Server] 明るさ変更: ${this.brightness}`);
   }
 }
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname === '/health') {
+      return Response.json({ ok: true, service: 'meta-realtime', protocol: 1 }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    if (url.pathname !== '/parties/main/main-stage') return new Response('Not Found', { status: 404 });
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket required', { status: 426 });
+    const origin = request.headers.get('Origin');
+    if (origin !== 'https://kimura-jane.github.io') return new Response('Forbidden', { status: 403 });
+    return (await routePartykitRequest(request, env)) ?? new Response('Not Found', { status: 404 });
+  }
+} satisfies ExportedHandler<Env>;

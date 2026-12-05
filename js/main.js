@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=avatars-9';
+} from './settings.js?v=ui-20261205';
 
 import {
   createAvatar,
@@ -234,7 +234,7 @@ function ensureAuthOverlay() {
   `;
 
   const title = document.createElement('div');
-  title.textContent = '🔒 秘密会議モード';
+  title.textContent = '秘密会議モード';
   title.style.cssText = `font-size:18px; font-weight:800; margin-bottom:10px;`;
 
   const desc = document.createElement('div');
@@ -302,7 +302,7 @@ function ensureAuthOverlay() {
   `;
 
   const hostTitle = document.createElement('div');
-  hostTitle.textContent = '👑 主催者ログイン';
+  hostTitle.textContent = '主催者ログイン';
   hostTitle.style.cssText = `font-size:13px; font-weight:800; margin-bottom:8px; opacity:0.95;`;
 
   hostOverlayInput = document.createElement('input');
@@ -818,7 +818,8 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
   if (isHost) {
     const pinBtn = document.createElement('button');
     pinBtn.className = 'pin-btn';
-    pinBtn.textContent = '📌';
+    pinBtn.textContent = '固定';
+    pinBtn.setAttribute('aria-label', 'コメントを固定');
     pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       try {
@@ -857,7 +858,8 @@ function refreshChatPinButtons() {
 
     const pinBtn = document.createElement('button');
     pinBtn.className = 'pin-btn';
-    pinBtn.textContent = '📌';
+    pinBtn.textContent = '固定';
+    pinBtn.setAttribute('aria-label', 'コメントを固定');
     pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       try {
@@ -1986,7 +1988,7 @@ function setupSpeakerControls() {
 
     toggleMic();
     const state = getState();
-    micBtn.textContent = state.isMicMuted ? '🎙️ マイク OFF' : '🎙️ マイク ON';
+    micBtn.textContent = state.isMicMuted ? 'マイク OFF' : 'マイク ON';
     micBtn.style.background = state.isMicMuted
       ? 'linear-gradient(135deg, #f44336, #ff5722)'
       : 'linear-gradient(135deg, #4CAF50, #8BC34A)';
@@ -2013,7 +2015,7 @@ function showSpeakerControls(show) {
   if (show) {
     const micBtn = document.getElementById('mic-toggle-btn');
     if (micBtn) {
-      micBtn.textContent = '🎙️ マイク ON';
+      micBtn.textContent = 'マイク ON';
       micBtn.style.background = 'linear-gradient(135deg, #4CAF50, #8BC34A)';
     }
   }

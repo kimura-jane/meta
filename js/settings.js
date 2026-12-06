@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=cf-live-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=perf-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -494,7 +494,9 @@ function createSettingsUI() {
   const tab3d = document.getElementById('avatar-mode-3d');
   const tab2d = document.getElementById('avatar-mode-2d');
   let mode = '3d';
+  let avatarChoicesReady = false;
   function drawAvatarChoices() {
+    avatarChoicesReady = true;
     const is3d = mode === '3d';
     tab3d.setAttribute('aria-pressed', String(is3d));
     tab2d.setAttribute('aria-pressed', String(!is3d));
@@ -510,6 +512,7 @@ function createSettingsUI() {
       preview.src = new URL(`../chara/${file}`, import.meta.url).href;
       preview.alt = '';
       preview.loading = 'lazy';
+      preview.decoding = 'async';
       option.appendChild(preview);
       option.onclick = () => {
         avatarGrid.querySelectorAll('.avatar-option').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
@@ -523,7 +526,7 @@ function createSettingsUI() {
   }
   tab3d.onclick = () => { if (mode !== '3d') { mode = '3d'; drawAvatarChoices(); } };
   tab2d.onclick = () => { if (mode !== '2d') { mode = '2d'; drawAvatarChoices(); } };
-  drawAvatarChoices();
+  // Load previews only after settings is opened, not during room startup.
 
   // --- 背景
   const bgSelection = document.getElementById('background-selection');
@@ -556,20 +559,24 @@ function createSettingsUI() {
   const nameTagLayer = document.getElementById('name-tag-layer');
 
   settingsBtn.onclick = () => {
+    if (callbacks.onPanelChange) callbacks.onPanelChange(true);
     overlay.style.display = 'block';
     panel.style.right = '0';
     if (nameTagLayer) nameTagLayer.style.display = 'none';
     updateAgoraModeUI();
     updateDebugToggleUI();
+    if (!avatarChoicesReady) requestAnimationFrame(() => { if (!avatarChoicesReady && overlay.style.display === 'block') drawAvatarChoices(); });
   };
 
   overlay.onclick = () => {
+    if (callbacks.onPanelChange) callbacks.onPanelChange(false);
     overlay.style.display = 'none';
     panel.style.right = '-350px';
     if (nameTagLayer) nameTagLayer.style.display = 'block';
   };
 
   document.getElementById('close-settings').onclick = () => {
+    if (callbacks.onPanelChange) callbacks.onPanelChange(false);
     overlay.style.display = 'none';
     panel.style.right = '-350px';
     if (nameTagLayer) nameTagLayer.style.display = 'block';

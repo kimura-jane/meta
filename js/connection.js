@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=cf-live-20261206';
+import { setHostAuthResult } from './settings.js?v=perf-20261206';
 
 // --------------------------------------------
 // 設定
@@ -493,6 +493,7 @@ function setupBeforeUnload() {
 // PartyKit接続
 // --------------------------------------------
 export function connectToPartyKit(userName) {
+  clearPendingPosition();
   currentUserName = userName || 'ゲスト';
 
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
@@ -551,6 +552,7 @@ export function connectToPartyKit(userName) {
     hostDebugLog(`切断 code=${ev.code}`, 'warn');
 
     connected = false;
+    clearPendingPosition();
     if (callbacks.onConnectedChange) callbacks.onConnectedChange(false);
 
     isAuthed = false;
@@ -574,6 +576,7 @@ export function connectToPartyKit(userName) {
 }
 
 export function disconnectPartyKit() {
+  clearPendingPosition();
   wantReconnect = false;
   clearReconnectTimer();
   if (socket) {
@@ -1357,9 +1360,33 @@ export function setSecretMode(value) {
   return safeSend({ type: 'setSecretMode', value: !!value });
 }
 
+let positionTimer = null;
+let pendingPosition = null;
+let lastPositionSent = -Infinity;
+const POSITION_INTERVAL = 50; // 20 Hz; the final position is always sent.
+function clearPendingPosition() {
+  if (positionTimer !== null) clearTimeout(positionTimer);
+  positionTimer = null;
+  pendingPosition = null;
+  lastPositionSent = -Infinity;
+}
+function flushPosition() {
+  positionTimer = null;
+  const next = pendingPosition;
+  pendingPosition = null;
+  if (!next || next.socket !== socket || !connected || !canAccessContent()) return;
+  if (safeSend(next.data)) lastPositionSent = performance.now();
+}
 export function sendPosition(x, y, z) {
-  if (!canAccessContent()) return;
-  safeSend({ type: 'position', x, y, z });
+  if (!connected || !canAccessContent()) return;
+  pendingPosition = { socket, data: { type: 'position', x, y, z } };
+  const wait = POSITION_INTERVAL - (performance.now() - lastPositionSent);
+  if (wait <= 0) {
+    if (positionTimer !== null) clearTimeout(positionTimer);
+    flushPosition();
+  } else if (positionTimer === null) {
+    positionTimer = setTimeout(flushPosition, wait);
+  }
 }
 
 export function sendReaction(reaction, color) {

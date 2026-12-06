@@ -15,6 +15,7 @@ let floorLightSpots = [];
 let speakerSpotlights = [];
 let speakerFloorLights = [];
 let lightTime = 0;
+let mobileVenue = false;
 
 // 照明
 let ambientLight;
@@ -37,8 +38,9 @@ export function getStageBackgrounds() {
     return STAGE_BACKGROUNDS;
 }
 
-export function initVenue(sceneInstance) {
+export function initVenue(sceneInstance, options = {}) {
     scene = sceneInstance;
+    mobileVenue = !!options.mobile;
 }
 
 export function createAllVenue() {
@@ -54,8 +56,8 @@ export function createAllVenue() {
     createSpeakerSpotlights();
 }
 
-export function animateVenue() {
-    lightTime += 0.02;
+export function animateVenue(delta = 1 / 60) {
+    lightTime += 1.2 * delta;
     
     movingLights.forEach((ml) => {
         const swingX = Math.sin(lightTime + ml.phase) * 3;
@@ -64,7 +66,7 @@ export function animateVenue() {
     });
 
     if (mirrorBall) {
-        mirrorBall.rotation.y += 0.01;
+        mirrorBall.rotation.y += 0.6 * delta;
     }
 
     mirrorBallLights.forEach((ml) => {
@@ -388,7 +390,8 @@ function createGeometricPanels(wallX, wallIdx) {
             diamond.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
             scene.add(diamond);
 
-            if ((row + col) % 2 === 0) {
+            // Decorative panels remain visible; fewer actual lights shade mobile meshes.
+            if (mobileVenue ? (row % 2 === 0 && col % 3 === 0) : (row + col) % 2 === 0) {
                 const pointLight = new THREE.PointLight(
                     panelColors[(row + col) % panelColors.length],
                     1.5,
@@ -449,22 +452,26 @@ function createMirrorBall() {
     mirrorBall.position.set(0, 9, 3);
     scene.add(mirrorBall);
 
+    // One instanced draw call instead of 200 separate meshes and materials.
     const tileCount = 200;
+    const tiles = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(0.15, 0.15),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+        tileCount
+    );
+    const tile = new THREE.Object3D();
+    const center = new THREE.Vector3();
     for (let i = 0; i < tileCount; i++) {
         const phi = Math.acos(-1 + (2 * i) / tileCount);
         const theta = Math.sqrt(tileCount * Math.PI) * phi;
-        
-        const tileGeo = new THREE.PlaneGeometry(0.15, 0.15);
-        const tileMat = new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            side: THREE.DoubleSide
-        });
-        const tile = new THREE.Mesh(tileGeo, tileMat);
-        
         tile.position.setFromSphericalCoords(0.82, phi, theta);
-        tile.lookAt(0, 0, 0);
-        mirrorBall.add(tile);
+        tile.lookAt(center);
+        tile.updateMatrix();
+        tiles.setMatrixAt(i, tile.matrix);
     }
+    tiles.instanceMatrix.needsUpdate = true;
+    tiles.computeBoundingSphere();
+    mirrorBall.add(tiles);
 
     const wire = new THREE.Mesh(
         new THREE.CylinderGeometry(0.02, 0.02, 1.5, 8),
@@ -479,7 +486,7 @@ function createMirrorBall() {
     scene.add(spotLight);
 
     const lightColors = [0xff0066, 0x00ffff, 0xffff00, 0xff00ff, 0x00ff66, 0xff6600, 0x6666ff, 0xff6666];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 8; i += mobileVenue ? 2 : 1) {
         const angle = (i / 8) * Math.PI * 2;
         const light = new THREE.SpotLight(
             lightColors[i % lightColors.length],

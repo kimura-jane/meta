@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=cf-migration-20261206';
+} from './venue.js?v=perf-20261206';
 
 import {
   connectToPartyKit,
@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=cf-live-20261206';
+} from './connection.js?v=perf-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=cf-live-20261206';
+} from './settings.js?v=perf-20261206';
 
 import {
   createAvatar,
@@ -188,6 +188,11 @@ const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 
 
 // ペンライトアニメーション用
 let penlightTime = 0;
+// A touch screen needs less GPU fill rate than desktop Retina rendering.
+const mobileRendering = isTouchDevice && (navigator.maxTouchPoints > 0);
+let lastSceneRender = -Infinity;
+let settingsOpen = false;
+let lastAnimationFrame = 0;
 
 // 自分のIDを取得
 function getMyId() {
@@ -892,15 +897,15 @@ async function init() {
   camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
   camera.position.set(0, 4, 10);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer = new THREE.WebGLRenderer({ antialias: !mobileRendering, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileRendering ? 1.25 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !mobileRendering;
   document.getElementById('canvas-container').appendChild(renderer.domElement);
 
   clock = new THREE.Clock();
 
-  initVenue(scene);
+  initVenue(scene, { mobile: mobileRendering });
   createAllVenue();
 
   const avatarColor = Math.random() * 0xffffff;
@@ -916,6 +921,7 @@ async function init() {
   debugLog('Penlight created and added to scene', 'success');
 
   initSettings(myUserName, {
+    onPanelChange: (open) => { settingsOpen = open; lastSceneRender = -Infinity; },
     onNameChange: (newName) => {
       const oldName = myUserName;
       myUserName = newName;
@@ -1636,12 +1642,12 @@ function animateMove(avatar, targetX, targetY, targetZ, onComplete) {
 }
 
 // ジョイスティックによる移動処理
-function processJoystickMovement() {
+function processJoystickMovement(delta = 1 / 60) {
   if (!isContentAllowed()) return;
 
   if (!joystickActive || (joystickX === 0 && joystickY === 0)) return;
 
-  const speed = 0.15;
+  const speed = 9 * delta;
 
   const moveAngle = cameraAngleX;
   const forward = joystickY;
@@ -2034,15 +2040,22 @@ function onWindowResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  lastSceneRender = -Infinity;
 }
 
 // アニメーションループ
-function animate() {
+function animate(now = performance.now()) {
   requestAnimationFrame(animate);
-
-  animateVenue();
-  processJoystickMovement();
-  const delta = Math.min(clock.getDelta(), 0.05);
+  const elapsed = lastAnimationFrame ? Math.min((now - lastAnimationFrame) / 1000, 0.05) : 1 / 60;
+  lastAnimationFrame = now;
+  // Keep movement time-based, independently of the drawing rate.
+  if (document.hidden) return;
+  processJoystickMovement(elapsed);
+  const interval = settingsOpen ? 1000 / 12 : 1000 / 60;
+  if (now - lastSceneRender < interval - 1) return;
+  const delta = Math.min(clock.getDelta(), 0.1);
+  lastSceneRender = now;
+  animateVenue(delta);
   updateAvatarMotion(myAvatar, delta);
   remoteAvatars.forEach(({ avatar }) => updateAvatarMotion(avatar, delta));
 
@@ -2056,7 +2069,7 @@ function animate() {
   }
 
   if (isPenlightActive && myPenlight && myPenlight.visible) {
-    penlightTime += 0.06;
+    penlightTime += 3.6 * delta;
 
     updatePenlightPosition();
 
@@ -2085,10 +2098,10 @@ function animate() {
     }
   }
 
-  penlightTime += 0.01;
+  penlightTime += 0.6 * delta;
   updateRemotePenlights();
 
-  updateNameTags();
+  if (!settingsOpen) updateNameTags();
 
   renderer.render(scene, camera);
 }

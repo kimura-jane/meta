@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=cf-migration-20261206';
+} from './connection.js?v=cf-live-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=cf-migration-20261206';
+} from './settings.js?v=cf-live-20261206';
 
 import {
   createAvatar,

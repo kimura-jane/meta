@@ -8,12 +8,12 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=cf-migration-20261206';
+import { setHostAuthResult } from './settings.js?v=cf-live-20261206';
 
 // --------------------------------------------
 // 設定
 // --------------------------------------------
-const PARTYKIT_HOST = 'kimurameta.kimura-jane.partykit.dev';
+const REALTIME_HOST = 'jomon-meta.la-kofu.workers.dev';
 const ROOM_ID = 'main-stage';
 
 // Agora設定
@@ -305,10 +305,10 @@ export function toggleAgoraMode() {
 // WebSocket URL
 // --------------------------------------------
 function buildWsUrl(userName) {
-  const base = `wss://${PARTYKIT_HOST}`;
+  const base = `wss://${REALTIME_HOST}`;
   const room = encodeURIComponent(ROOM_ID);
   const name = encodeURIComponent(userName);
-  return `${base}/party/${room}?name=${name}`;
+  return `${base}/parties/main/${room}?name=${name}`;
 }
 
 // --------------------------------------------

@@ -4,7 +4,8 @@
 - Durable Object: Main → MetaRoom（SQLite）
 - WebSocket: wss://<Workerのホスト>/parties/main/main-stage
 - GET /health は稼働確認用（秘密情報を返さない）
-- 現在の GitHub Pages の接続先はまだ切り替えていない。新Workerの確認後、js/connection.js のホストとパスを変更する。
+- 本番Worker: https://jomon-meta.la-kofu.workers.dev
+- GitHub Pages / Cloudflare Pages 共通の接続先は本番Workerに切り替え済み。2026年12月6日の本番疎通テストで両Originと主催者認証を確認。
 
 ## 初回デプロイ
 

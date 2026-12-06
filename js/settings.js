@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=venue-ui-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=safety-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -339,6 +339,10 @@ function createSettingsUI() {
       </div>
     </details>
 
+    <details class="menu-section" id="safety-section">
+      <summary>参加者・安全設定</summary>
+      <div class="menu-body"><div id="safety-list" aria-live="polite"></div></div>
+    </details>
     <details class="menu-section" id="host-section">
       <summary>主催者</summary>
       <div class="menu-body">
@@ -594,6 +598,7 @@ function createSettingsUI() {
   document.getElementById('save-name-btn').onclick = () => {
     const newName = document.getElementById('user-name-input').value.trim().slice(0, 60);
     if (newName) {
+      if (callbacks.validateName && !callbacks.validateName(newName)) { showNotification('不適切な名前は使用できません','warn'); return; }
       currentSettings.userName = newName;
       if (callbacks.onNameChange) callbacks.onNameChange(newName);
       showNotification('名前を保存しました', 'success');

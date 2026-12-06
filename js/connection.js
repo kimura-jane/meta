@@ -8,7 +8,40 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=venue-ui-20261206';
+import { setHostAuthResult } from './settings.js?v=safety-20261206';
+import { safetyToken } from './safety.js?v=1';
+const installationToken = safetyToken();
+const people = new Map();
+const identities = new Map();
+let blocked = {};
+try { const value=JSON.parse(localStorage.getItem('tateana.blocked.v1')||'{}'); if(value && typeof value==='object'&&!Array.isArray(value)) blocked=value; } catch (_) {}
+let safetyState={reports:[],bans:[]};
+export function isBlockedConnection(id) { const key=identities.get(String(id)); return !!key && Object.hasOwn(blocked,key); }
+export function safetySnapshot() { return {people:[...people.values()],blocked:{...blocked},...safetyState}; }
+function safetyChanged() { callbacks.onSafetyChange?.(); }
+function rememberPerson(id,name,safetyId) {
+  if (!id || id===myServerConnectionId) return;
+  if (typeof safetyId==='string' && /^[a-f0-9]{64}$/.test(safetyId)) identities.set(String(id),safetyId);
+  people.set(id,{id,name:name||'ゲスト',safetyId:identities.get(String(id))});
+}
+function applyAudioBlock(user) {
+  const muted=isBlockedConnection(user.uid);
+  try { if(user._webAudioGain) user._webAudioGain.gain.value=muted?0:80; } catch (_) {}
+  try { if(user._audioElement) user._audioElement.muted=muted; } catch (_) {}
+  try { user.audioTrack?.setVolume(muted?0:100); } catch (_) {}
+}
+export function setUserBlocked(id,name,value) {
+  if (!/^[a-f0-9]{64}$/.test(id||'')) return false;
+  const next={...blocked};
+  if(value) next[id]=name||'ゲスト'; else delete next[id];
+  try { localStorage.setItem('tateana.blocked.v1',JSON.stringify(next)); } catch (_) { return false; }
+  blocked=next;
+  remoteUsers.forEach(applyAudioBlock);
+  safetyChanged();
+  return true;
+}
+export function safetyAction(type,fields={}) { return safeSend({type,...fields}); }
+
 
 // --------------------------------------------
 // 設定
@@ -480,6 +513,8 @@ export function connectToPartyKit(userName) {
   hostAuthed = false;
   hostAuthPending = false;
   myServerConnectionId = null;
+  people.clear();
+  safetyState={reports:[],bans:[]};
   audioUnlocked = false;
 
   const wsUrl = buildWsUrl(currentUserName);
@@ -505,7 +540,7 @@ export function connectToPartyKit(userName) {
     initAudioUnlockOverlay();
     setupBeforeUnload();
 
-    safeSend({ type: 'requestInit', userName: currentUserName });
+    safeSend({ type: 'requestInit', userName: currentUserName, safetyToken: installationToken });
   };
 
   socket.onmessage = (event) => {
@@ -541,7 +576,8 @@ export function connectToPartyKit(userName) {
 
     setHostAuthResult(false, '接続が切れたため主催者状態を解除しました');
 
-    if (ev.code === 1000 || ev.code === 1001) return;
+    people.clear(); safetyState={reports:[],bans:[]}; safetyChanged();
+    if (ev.code === 1000 || ev.code === 1001 || ev.code === 4003) return;
     scheduleReconnect();
   };
 
@@ -615,6 +651,7 @@ function handleServerMessage(data) {
       Object.entries(data.users || {}).forEach(([odUserId, user]) => {
         if (odUserId === myServerConnectionId) return;
 
+        rememberPerson(odUserId,user.name||user.userName,user.safetyId);
         if (callbacks.onUserJoin) callbacks.onUserJoin(odUserId, user.name || user.userName || 'ゲスト');
 
         if (callbacks.onPosition && user.x !== undefined && user.z !== undefined) {
@@ -626,6 +663,7 @@ function handleServerMessage(data) {
         }
       });
 
+      safetyChanged();
       updateSpeakerList(data.speakers || []);
 
       if (data.speakRequests) {
@@ -656,7 +694,7 @@ function handleServerMessage(data) {
       isAuthed = true;
       hostDebugLog('入室認証OK', 'success');
       if (callbacks.onAuthOk) callbacks.onAuthOk();
-      safeSend({ type: 'requestInit', userName: currentUserName });
+      safeSend({ type: 'requestInit', userName: currentUserName, safetyToken: installationToken });
       break;
     }
 
@@ -679,7 +717,7 @@ function handleServerMessage(data) {
       hostDebugLog(`secretMode: ${secretMode}`, 'info');
       if (callbacks.onSecretModeChanged) callbacks.onSecretModeChanged(secretMode);
 
-      safeSend({ type: 'requestInit', userName: currentUserName });
+      safeSend({ type: 'requestInit', userName: currentUserName, safetyToken: installationToken });
       break;
     }
 
@@ -722,7 +760,9 @@ function handleServerMessage(data) {
       const joinUserId = data.odUserId || data.userId || data.user?.id;
       const joinUserName = data.userName || data.user?.name || 'ゲスト';
       if (joinUserId && joinUserId !== myServerConnectionId && callbacks.onUserJoin) {
+        rememberPerson(joinUserId,joinUserName,data.safetyId);
         callbacks.onUserJoin(joinUserId, joinUserName);
+        safetyChanged();
       }
       break;
     }
@@ -730,6 +770,7 @@ function handleServerMessage(data) {
     case 'userLeave': {
       if (!canAccessContent()) return;
       const leaveUserId = data.odUserId || data.userId;
+      people.delete(leaveUserId); safetyChanged();
       if (callbacks.onUserLeave) callbacks.onUserLeave(leaveUserId);
       if (data.speakers) updateSpeakerList(data.speakers);
       speakRequests = speakRequests.filter((r) => r.userId !== leaveUserId);
@@ -754,7 +795,9 @@ function handleServerMessage(data) {
     case 'nameChange': {
       if (!canAccessContent()) return;
       const nameUserId = data.odUserId || data.userId;
+      if(people.has(nameUserId)) people.get(nameUserId).name=data.name;
       if (callbacks.onNameChange) callbacks.onNameChange(nameUserId, data.name);
+      safetyChanged();
       break;
     }
 
@@ -769,7 +812,7 @@ function handleServerMessage(data) {
       if (!canAccessContent()) return;
       if (callbacks.onChat) {
         const senderId = data.senderId || data.odUserId || data.userId;
-        callbacks.onChat(senderId, data.name, data.message);
+        if (!isBlockedConnection(senderId)) callbacks.onChat(senderId, data.name, data.message);
       }
       break;
     }
@@ -777,7 +820,7 @@ function handleServerMessage(data) {
     case 'emojiThrow': {
       if (!canAccessContent()) return;
       if (callbacks.onEmojiThrow) {
-        callbacks.onEmojiThrow(data.emoji, data.senderId, data.senderName);
+        if (!isBlockedConnection(data.senderId)) callbacks.onEmojiThrow(data.emoji, data.senderId, data.senderName);
       }
       break;
     }
@@ -914,7 +957,11 @@ function handleServerMessage(data) {
       break;
     }
 
+    case 'safetyState': { safetyState={reports:data.reports||[],bans:data.bans||[]}; safetyChanged(); break; }
+    case 'reportAccepted': { callbacks.onSafetyNotice?.('通報を受け付けました'); break; }
     case 'error': {
+      const messages={CONTENT_REJECTED:'不適切な内容は送信できません',CHAT_RATE:'少し間隔を空けて送信してください',REPORT_LIMIT:'通報できません。時間をおいて再度お試しください',BANNED:'主催者により利用が停止されています',UPDATE_REQUIRED:'新しいバージョンに更新してください'};
+      if(messages[data.code]) callbacks.onSafetyNotice?.(messages[data.code]);
       hostDebugLog(`エラー: ${data.code || data.message}`, 'error');
       break;
     }
@@ -996,6 +1043,7 @@ function setupAgoraEventListeners(client) {
       
       remoteUsers.set(user.uid, user);
       const audioTrack = user.audioTrack;
+      applyAudioBlock(user);
       if (audioTrack) {
         let playedViaWebAudio = false;
         
@@ -1015,7 +1063,7 @@ function setupAgoraEventListeners(client) {
             const source = audioContext.createMediaStreamSource(mediaStream);
             
             const gainNode = audioContext.createGain();
-            gainNode.gain.value = 80.0;
+            gainNode.gain.value = isBlockedConnection(user.uid) ? 0 : 80.0;
             
             source.connect(gainNode);
             gainNode.connect(audioContext.destination);
@@ -1041,6 +1089,7 @@ function setupAgoraEventListeners(client) {
               audioEl.setAttribute('playsinline', 'true');
               audioEl.setAttribute('autoplay', 'true');
               audioEl.volume = 1.0;
+              audioEl.muted = isBlockedConnection(user.uid);
               audioEl.style.display = 'none';
               document.body.appendChild(audioEl);
               
@@ -1052,6 +1101,7 @@ function setupAgoraEventListeners(client) {
             }
           } catch (e2) {
             if (agoraClient !== client || remoteUsers.get(user.uid) !== user) return;
+            applyAudioBlock(user);
             audioTrack.play();
             hostDebugLog(`デフォルト: ${user.uid}`, 'info');
           }
@@ -1190,7 +1240,7 @@ function syncAgoraAudio(force = false) {
       setupAgoraEventListeners(client);
       if (mode === 'live') await client.setClientRole(role === 'speaker' ? 'host' : 'audience');
       if (!stillWanted()) { await releaseAgora(); return; }
-      await client.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
+      await client.join(AGORA_APP_ID, AGORA_CHANNEL, null, String(myServerConnectionId));
       if (!stillWanted()) { await releaseAgora(); return; }
       if (role === 'speaker') {
         const track = await AgoraRTC.createMicrophoneAudioTrack({

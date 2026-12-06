@@ -23,6 +23,7 @@ jobs:
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           import WebSocket from 'ws';
+          import { randomBytes } from 'node:crypto';
           const host = 'jomon-meta.la-kofu.workers.dev';
           const res = await fetch('https://' + host + '/health', {signal: AbortSignal.timeout(15000)});
           assert.equal(res.status, 200);
@@ -50,7 +51,10 @@ jobs:
                   if (data.type === 'initMin' && !initialized) {
                     initialized = true;
                     if (!auth) finish();
-                    else ws.send(JSON.stringify({type:'hostAuth', password:process.env.HOSTPASS}));
+                    else { ws.send(JSON.stringify({type:'requestInit', userName:'connection-check', safetyToken:randomBytes(32).toString('hex')})); }
+                  }
+                  if (auth && data.type === 'init') {
+                    ws.send(JSON.stringify({type:'hostAuth',password:process.env.HOSTPASS}));
                   }
                   if (auth && data.type === 'hostAuthResult') {
                     if (!data.ok || !data.isHost) finish(new Error('Host authentication failed'));

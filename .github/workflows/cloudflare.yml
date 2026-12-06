@@ -1,7 +1,7 @@
 name: Cloudflare realtime server
 on:
   push:
-    branches: [migration/cloudflare-workers]
+    branches: [migration/cloudflare-workers, feature/safety-moderation, main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:8787/health >/dev/null
           npm test
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[deploy-safety]')))
     needs: verify
     runs-on: ubuntu-latest
     steps:

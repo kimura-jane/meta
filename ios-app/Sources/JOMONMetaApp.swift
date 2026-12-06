@@ -5,57 +5,53 @@ import AVFoundation
 @main
 struct JOMONMetaApp: App {
     var body: some Scene {
-        WindowGroup { Entrance(policy: .installed) }
+        WindowGroup { RoomRoot(policy: .installed) }
     }
 }
 
-struct Entrance: View {
+struct RoomRoot: View {
     let policy: RoomPolicy
-    @State private var entering = false
+    // A configured app opens the venue immediately. Explicit exit does not auto-rejoin.
+    @State private var entering = true
 
     var body: some View {
-        NavigationView {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("竪穴式生住居").font(.largeTitle.bold())
-                        Text("アバターで歩き回れる、縄文の3D会場。")
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(.vertical, 8)
+        if entering, policy.room != nil {
+            RoomScreen(policy: policy, onExit: { entering = false })
+        } else {
+            NavigationView {
+                VStack(spacing: 16) {
+                    Text("竪穴式生住居").font(.title2.weight(.semibold))
                     Button("会場に入る") { entering = true }
+                        .buttonStyle(.borderedProminent)
                         .disabled(policy.room == nil)
                     if policy.room == nil {
-                        Text("このビルドには会場が設定されていません。")
-                            .foregroundColor(.secondary)
+                        Text("会場が設定されていません。").font(.footnote).foregroundColor(.secondary)
                     }
                 }
-                Section("会場ガイド") {
-                    NavigationLink("3Dの見取り図を見る", destination: VenuePreview())
-                    Label("移動ボタンで会場を歩き、画面をスワイプして見回します。", systemImage: "move.3d")
-                    Label("聞くだけならマイクは不要です。登壇するときは、会場上部のマイクをオンにしてから登壇をリクエストします。", systemImage: "mic")
-                    Label("他の参加者のプライバシーを尊重し、無断録音や個人情報の投稿はしないでください。", systemImage: "person.2")
-                }
-                Section("ヘルプ") {
-                    if let u = policy.privacy { Link("プライバシーポリシー", destination: u) }
-                    if let u = policy.support { Link("お問い合わせ", destination: u) }
-                    Link("iPhoneの設定を開く", destination: URL(string: UIApplication.openSettingsURLString)!)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            if let privacy = policy.privacy { Link("プライバシーポリシー", destination: privacy) }
+                            if let support = policy.support { Link("お問い合わせ", destination: support) }
+                        } label: { Image(systemName: "ellipsis.circle").accessibilityLabel("メニュー") }
+                    }
                 }
             }
-            .navigationTitle("竪穴式生住居")
-            .navigationBarTitleDisplayMode(.inline)
-            .fullScreenCover(isPresented: $entering) { RoomScreen(policy: policy) }
+            .navigationViewStyle(.stack)
         }
-        .navigationViewStyle(.stack)
     }
 }
 
 private struct RoomScreen: View {
     let policy: RoomPolicy
-    @Environment(\.dismiss) private var dismiss
+    let onExit: () -> Void
+    @AppStorage("tateana.quickGuideSeen") private var guideSeen = false
     @State private var failed = false
     @State private var microphoneEnabled = false
     @State private var microphoneDenied = false
+    @State private var showGuide = false
+    @State private var showMap = false
 
     var body: some View {
         NavigationView {
@@ -63,18 +59,42 @@ private struct RoomScreen: View {
                 if failed {
                     VStack(spacing: 16) {
                         Text("会場に接続できませんでした。")
-                        Button("もう一度試す") { failed = false }
+                        Button("再接続") { failed = false }
+                            .buttonStyle(.borderedProminent)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     RoomWebView(policy: policy, microphoneEnabled: microphoneEnabled, didFail: {
                         microphoneEnabled = false
                         failed = true
                     })
+                    .overlay(alignment: .top) {
+                        if !guideSeen {
+                            HStack(alignment: .center, spacing: 10) {
+                                Text("左のパッドで移動。画面をスワイプして見回せます。")
+                                    .font(.footnote)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 4)
+                                Button { guideSeen = true } label: {
+                                    Image(systemName: "xmark").frame(width: 44, height: 44)
+                                }.accessibilityLabel("操作案内を閉じる")
+                            }
+                            .padding(.leading, 12)
+                            .background(.regularMaterial)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .padding(12)
+                        }
+                    }
                 }
             }
-            .navigationTitle("竪穴式生住居")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("退出") {
+                        microphoneEnabled = false
+                        onExit()
+                    }
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     if !failed {
                         Button {
@@ -90,24 +110,54 @@ private struct RoomScreen: View {
                         } label: {
                             Image(systemName: microphoneEnabled ? "mic" : "mic.slash")
                         }
-                        .accessibilityLabel(microphoneEnabled ? "アプリのマイクを止める" : "この入室中にマイクを使えるようにする")
-                        .accessibilityHint("マイクを許可しても、登壇が承認されるまでは声を配信しません。")
+                        .accessibilityLabel(microphoneEnabled ? "マイクの使用を停止" : "マイクの使用を許可")
+                        .accessibilityHint("登壇承認までは声を配信しません。")
                     }
-                    if let support = policy.support {
-                        Link(destination: support) { Image(systemName: "questionmark.circle") }
-                            .accessibilityLabel("サポートを開く")
+                    Menu {
+                        Button { showGuide = true } label: { Label("操作方法", systemImage: "questionmark.circle") }
+                        Button { showMap = true } label: { Label("会場マップ", systemImage: "map") }
+                        if let privacy = policy.privacy { Link("プライバシーポリシー", destination: privacy) }
+                        if let support = policy.support { Link("お問い合わせ", destination: support) }
+                        Button("iPhoneの設定") { openSettings() }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").accessibilityLabel("メニュー")
                     }
-                }
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("退出") { dismiss() }
                 }
             }
-            // Background audio is owned by NativeRoomSession, not the WebView lifecycle.
+            .sheet(isPresented: $showGuide) {
+                NavigationView {
+                    List {
+                        Label("左のパッドで移動", systemImage: "move.3d")
+                        Label("画面をスワイプして視点変更", systemImage: "hand.draw")
+                        Label("聞くだけならマイクは不要", systemImage: "headphones")
+                        Label("発話するにはマイクを許可して登壇を申請", systemImage: "mic")
+                        Section("利用上の注意") {
+                            Text("無断録音や個人情報の投稿はしないでください。")
+                                .font(.footnote)
+                        }
+                    }
+                    .navigationTitle("操作方法")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { showGuide = false } } }
+                }.navigationViewStyle(.stack)
+            }
+            .sheet(isPresented: $showMap) {
+                NavigationView {
+                    VenuePreview()
+                        .navigationTitle("会場マップ")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { showMap = false } } }
+                }.navigationViewStyle(.stack)
+            }
             .alert("マイクを許可してください", isPresented: $microphoneDenied) {
-                Button("設定を開く") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                Button("設定を開く") { openSettings() }
                 Button("閉じる", role: .cancel) {}
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    private func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 }

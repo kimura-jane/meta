@@ -8,7 +8,8 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=profile-20261206';
+import { setHostAuthResult } from './settings.js?v=native-20261206';
+import { hasNativeRoom, nativeRoomCall, NativeRoomSocket } from './native-room.js?v=native-20261206';
 
 // --------------------------------------------
 // 設定
@@ -108,6 +109,7 @@ let callbacks = {
   remoteAvatars: null,
   onInitMin: null,
   onRoomInitialized: null,
+  onRoomSnapshot: null,
   onAuthOk: null,
   onAuthNg: null,
   onSecretModeChanged: null,
@@ -356,6 +358,7 @@ function safeSend(obj) {
 // iOS音声アンロック（超シンプル版）
 // --------------------------------------------
 async function unlockAudioForIOS() {
+  if (hasNativeRoom) return true;
   hostDebugLog('音声アンロック開始', 'info');
   
   try {
@@ -517,7 +520,7 @@ export function connectToPartyKit(userName) {
   hostDebugLog(`接続開始`, 'info');
 
   try {
-    socket = new WebSocket(wsUrl);
+    socket = hasNativeRoom ? new NativeRoomSocket(wsUrl) : new WebSocket(wsUrl);
   } catch (e) {
     hostDebugLog(`WS作成エラー`, 'error');
     scheduleReconnect();
@@ -643,6 +646,7 @@ function handleServerMessage(data) {
         callbacks.onMyIdChanged(oldId, myServerConnectionId);
       }
 
+      if (callbacks.onRoomSnapshot) callbacks.onRoomSnapshot(Object.keys(data.users || {}));
       Object.entries(data.users || {}).forEach(([odUserId, user]) => {
         if (odUserId === myServerConnectionId) return;
 
@@ -1206,6 +1210,22 @@ function syncAgoraAudio(force = false) {
   }
   audioQueue = audioQueue.catch(() => {}).then(async () => {
     if (!stillWanted()) return;
+    if (hasNativeRoom) {
+      try {
+        await nativeRoomCall('voice', {role, mode, muted: isMicMuted});
+        if (!stillWanted()) return;
+        audioRole = role;
+        audioMode = mode;
+        isAgoraJoinedAsListener = role === 'listener';
+        audioStatus = role === 'speaker' ? 'ready' : 'idle';
+      } catch (_) {
+        if (!stillWanted()) return;
+        audioStatus = role === 'speaker' ? 'error' : 'idle';
+        if (role === 'listener') { audioUnlocked = false; audioTarget = ''; showAudioUnlockOverlay(); }
+      }
+      notifyAudioState();
+      return;
+    }
     if (!force && agoraClient && audioRole === role && audioMode === mode && (role !== 'speaker' || localAudioTrack)) {
       audioStatus = role === 'speaker' ? 'ready' : 'idle';
       notifyAudioState();
@@ -1325,7 +1345,7 @@ export async function toggleMic() {
     await syncAgoraAudio(true);
     return audioStatus === 'ready' && !isMicMuted;
   }
-  if (audioStatus !== 'ready' || !localAudioTrack) return false;
+  if (audioStatus !== 'ready' || (!localAudioTrack && !hasNativeRoom)) return false;
   const revision = audioRevision;
   const track = localAudioTrack;
   const newEnabled = isMicMuted;
@@ -1334,7 +1354,8 @@ export async function toggleMic() {
   const operation = audioQueue.catch(() => {}).then(async () => {
     if (revision !== audioRevision || !isSpeaker || localAudioTrack !== track) return false;
     try {
-      await track.setEnabled(newEnabled);
+      if (hasNativeRoom) await nativeRoomCall('mute', {muted: !newEnabled});
+      else await track.setEnabled(newEnabled);
       if (revision !== audioRevision || !isSpeaker || localAudioTrack !== track) return false;
       isMicMuted = !newEnabled;
       return newEnabled;

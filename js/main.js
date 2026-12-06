@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=profile-20261206';
+} from './connection.js?v=native-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=profile-20261206';
+} from './settings.js?v=native-20261206';
 
 import {
   createAvatar,
@@ -1073,6 +1073,18 @@ function setupConnection() {
       refreshSecretGateUI();
     },
 
+    onRoomSnapshot: (ids) => {
+      const active = new Set(ids);
+      for (const [id, user] of remoteAvatars) {
+        if (active.has(id)) continue;
+        stopRemoteOtagei(id);
+        if (user.avatar) { scene.remove(user.avatar); disposeAvatar(user.avatar); }
+        if (user.penlight) scene.remove(user.penlight);
+        remoteAvatars.delete(id);
+        removeNameTag(id);
+      }
+      updateUserCount();
+    },
     onRoomInitialized: () => {
       if (isContentAllowed()) {
         sendNameChange(myUserName);

@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=stage-fix-20261206';
+import { setHostAuthResult } from './settings.js?v=profile-20261206';
 
 // --------------------------------------------
 // 設定

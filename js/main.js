@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=stage-fix-20261206';
+} from './connection.js?v=profile-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=stage-fix-20261206';
+} from './settings.js?v=profile-20261206';
 
 import {
   createAvatar,
@@ -59,7 +59,10 @@ import {
 } from './utils.js?v=cf-migration-20261206';
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
-import { avatarUrl } from './avatar-catalog.js?v=avatars-9';
+import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=profile-20261206';
+const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
+const savedProfile = profileStore.get();
 
 // Three.js
 let scene, camera, renderer;
@@ -137,7 +140,7 @@ function purgeSensitiveClientState(reason = '') {
 const nameTags = new Map();
 let nameTagLayer = null;
 
-let myLocalId = 'user_' + Math.random().toString(36).substr(2, 9);
+let myLocalId = 'user_' + savedProfile.id;
 
 // アバター設定
 // 背景設定
@@ -155,10 +158,10 @@ const STAGE_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/
 const ROOT_BASE_URL = 'https://raw.githubusercontent.com/kimura-jane/meta/main/';
 
 // ローカルユーザー
-let myUserName = 'ゲスト' + Math.floor(Math.random() * 1000);
+let myUserName = savedProfile.name;
 let myAvatar = null;
 let myPenlight = null;
-let myAvatarUrl = null;
+let myAvatarUrl = savedProfile.avatarId ? avatarUrl(savedProfile.avatarId, savedProfile.avatarMode) : null;
 
 // リモートユーザー
 const remoteAvatars = new Map();
@@ -577,7 +580,7 @@ function removeNameTag(odUserId) {
 }
 
 function updateNameTags() {
-  const shouldHide = secretMode && !isAuthed;
+  const shouldHide = (secretMode && !isAuthed) || !getSettings().visibleNames;
   nameTags.forEach((t) => {
     t.el.classList.toggle('hidden', shouldHide);
   });
@@ -919,10 +922,11 @@ async function init() {
   initVenue(scene, { mobile: mobileRendering });
   createAllVenue();
 
-  const avatarColor = Math.random() * 0xffffff;
+  const avatarColor = savedProfile.color;
   myAvatar = createAvatar(myLocalId, myUserName, avatarColor);
   myAvatar.position.set((Math.random() - 0.5) * 10, 0, 5 + Math.random() * 5);
   scene.add(myAvatar);
+  if (myAvatarUrl) setAvatarImage(myAvatar, myAvatarUrl);
 
   upsertNameTag(myLocalId, myUserName);
 
@@ -936,6 +940,8 @@ async function init() {
     onNameChange: (newName) => {
       const oldName = myUserName;
       myUserName = newName;
+      if (myAvatar) myAvatar.userData.userName = newName;
+      profileStore.update({ name: newName });
       sendNameChange(newName);
       upsertNameTag(getMyId(), newName);
       debugLog(`[Settings] 名前変更: ${oldName} -> ${newName}`, 'info');
@@ -950,9 +956,12 @@ async function init() {
       const model = myAvatar.userData.meshAvatar;
       if (model) model.rotation.y = model.userData.motion.heading = cameraAngleX;
       myAvatarUrl = imageUrl;
+      profileStore.update({ avatarId: id, avatarMode: mode });
       sendAvatarChange(imageUrl);
       showNotification(`アバターを変更しました`, 'success');
     },
+    onVisibleNamesChange: (visibleNames) => { profileStore.update({ visibleNames }); },
+    onNotificationsChange: (notifications) => { profileStore.update({ notifications }); },
     onBackgroundChange: (imageUrl) => {
       changeStageBackground(imageUrl);
       sendBackgroundChange(imageUrl);
@@ -1020,7 +1029,7 @@ async function init() {
         showNotification('解除送信に失敗しました', 'warn');
       }
     }
-  });
+  }, savedProfile);
 
   setupConnection();
 
@@ -1065,7 +1074,10 @@ function setupConnection() {
     },
 
     onRoomInitialized: () => {
-      if (myAvatarUrl && isContentAllowed()) sendAvatarChange(myAvatarUrl);
+      if (isContentAllowed()) {
+        sendNameChange(myUserName);
+        if (myAvatarUrl) sendAvatarChange(myAvatarUrl);
+      }
     },
 
     onAuthOk: () => {

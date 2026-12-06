@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=stage-fix-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=profile-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -38,8 +38,12 @@ let hostLoginPending = false;
 // --------------------
 // 外部API
 // --------------------
-function initSettings(userName, cbs) {
+function initSettings(userName, cbs, profile = {}) {
   currentSettings.userName = userName;
+  currentSettings.selectedAvatar = profile.avatarId || null;
+  currentSettings.selectedAvatarMode = profile.avatarMode === '2d' ? '2d' : '3d';
+  currentSettings.visibleNames = profile.visibleNames !== false;
+  currentSettings.notifications = profile.notifications !== false;
   callbacks = { ...callbacks, ...(cbs || {}) };
   createSettingsUI();
 }
@@ -299,7 +303,7 @@ function createSettingsUI() {
       <div style="margin-bottom: 12px;">
         <label style="font-size: 12px; color: #aaa;">名前</label>
         <div style="display:flex; gap:8px; margin-top:4px;">
-          <input type="text" id="user-name-input" style="
+          <input type="text" id="user-name-input" maxlength="60" style="
             flex:1;
             padding:8px;
             background: rgba(255,255,255,0.1);
@@ -493,7 +497,7 @@ function createSettingsUI() {
   const avatarGrid = document.getElementById('avatar-grid');
   const tab3d = document.getElementById('avatar-mode-3d');
   const tab2d = document.getElementById('avatar-mode-2d');
-  let mode = '3d';
+  let mode = currentSettings.selectedAvatarMode || '3d';
   let avatarChoicesReady = false;
   function drawAvatarChoices() {
     avatarChoicesReady = true;
@@ -586,7 +590,7 @@ function createSettingsUI() {
   document.getElementById('request-speak-btn').onclick = () => { if (callbacks.onRequestSpeak) callbacks.onRequestSpeak(); };
 
   document.getElementById('save-name-btn').onclick = () => {
-    const newName = document.getElementById('user-name-input').value.trim();
+    const newName = document.getElementById('user-name-input').value.trim().slice(0, 60);
     if (newName) {
       currentSettings.userName = newName;
       if (callbacks.onNameChange) callbacks.onNameChange(newName);
@@ -601,6 +605,7 @@ function createSettingsUI() {
 
   document.getElementById('notifications-toggle').onchange = (e) => {
     currentSettings.notifications = e.target.checked;
+    if (callbacks.onNotificationsChange) callbacks.onNotificationsChange(e.target.checked);
   };
 
   document.getElementById('reset-camera-btn').onclick = () => {

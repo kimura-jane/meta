@@ -883,7 +883,8 @@ export default {
     if (url.pathname !== '/parties/main/main-stage') return new Response('Not Found', { status: 404 });
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket required', { status: 426 });
     const origin = request.headers.get('Origin');
-    if (origin !== 'https://kimura-jane.github.io') return new Response('Forbidden', { status: 403 });
+    const allowedOrigins = new Set(['https://kimura-jane.github.io', 'https://meta-bf3.pages.dev']);
+    if (!origin || !allowedOrigins.has(origin)) return new Response('Forbidden', { status: 403 });
     // Never allow a client to select another participant's connection ID.
     url.searchParams.delete('_pk');
     const headers = new Headers(request.headers);

@@ -1,0 +1,66 @@
+name: Realtime production smoke test
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/realtime-smoke.yml', 'js/connection.js']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Check production health, WebSocket origins and host authentication
+        env:
+          HOSTPASS: ${{ secrets.HOSTPASS }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import WebSocket from 'ws';
+          const host = 'jomon-meta.la-kofu.workers.dev';
+          const res = await fetch('https://' + host + '/health', {signal: AbortSignal.timeout(15000)});
+          assert.equal(res.status, 200);
+          assert.equal((await res.json()).service, 'meta-realtime');
+          console.log('Production health OK');
+          if (!process.env.HOSTPASS) throw new Error('HOSTPASS missing');
+          async function check(origin, auth) {
+            await new Promise((resolve, reject) => {
+              const ws = new WebSocket('wss://' + host + '/parties/main/main-stage?name=connection-check', {origin});
+              const timer = setTimeout(() => finish(new Error('WebSocket timeout: ' + origin)), 15000);
+              let done = false;
+              function finish(err) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                ws.terminate();
+                err ? reject(err) : resolve();
+              }
+              let initialized = false;
+              ws.on('error', finish);
+              ws.on('close', () => finish(new Error('WebSocket closed before verification')));
+              ws.on('message', raw => {
+                try {
+                  const data = JSON.parse(raw.toString());
+                  if (data.type === 'initMin' && !initialized) {
+                    initialized = true;
+                    if (!auth) finish();
+                    else ws.send(JSON.stringify({type:'hostAuth', password:process.env.HOSTPASS}));
+                  }
+                  if (auth && data.type === 'hostAuthResult') {
+                    if (!data.ok || !data.isHost) finish(new Error('Host authentication failed'));
+                    else finish();
+                  }
+                } catch (err) { finish(err); }
+              });
+            });
+            console.log('WebSocket OK: ' + origin + (auth ? ' / host authentication OK' : ''));
+          }
+          await check('https://meta-bf3.pages.dev', true);
+          await check('https://kimura-jane.github.io', false);
+          JS

@@ -661,6 +661,11 @@ function handleServerMessage(data) {
         }
       });
 
+      if (hasNativeRoom && isSpeaker && !(data.speakers || []).includes(myServerConnectionId)) {
+        isSpeaker = false;
+        isMicMuted = false;
+        if (callbacks.onSpeakerLeft) callbacks.onSpeakerLeft(myServerConnectionId);
+      }
       updateSpeakerList(data.speakers || []);
 
       if (data.speakRequests) {
@@ -913,6 +918,7 @@ function handleServerMessage(data) {
       hostDebugLog(`登壇者退出`, 'info');
 
       currentSpeakers = currentSpeakers.filter((s) => s.userId !== leftUserId);
+      if (hasNativeRoom && leftUserId === myServerConnectionId) { isSpeaker = false; isMicMuted = false; }
 
       if (data.speakers) updateSpeakerList(data.speakers);
       if (callbacks.onSpeakerLeft) callbacks.onSpeakerLeft(leftUserId);
@@ -946,6 +952,26 @@ function handleServerMessage(data) {
       stopSpeaking(false);
       if (callbacks.onKicked) callbacks.onKicked();
       if (callbacks.onChat) callbacks.onChat('system', 'システム', '主催者により登壇を終了しました');
+      break;
+    }
+
+    case 'nativeMicMuted': {
+      if (!hasNativeRoom || !isSpeaker) break;
+      isMicMuted = true;
+      notifyAudioState();
+      break;
+    }
+
+    case 'nativeAudioError': {
+      if (!hasNativeRoom) break;
+      ++audioRevision;
+      audioTarget = '';
+      audioRole = 'none';
+      audioMode = null;
+      isAgoraJoinedAsListener = false;
+      audioStatus = isSpeaker ? 'error' : 'idle';
+      if (!isSpeaker) { audioUnlocked = false; checkAndShowAudioOverlay(); }
+      notifyAudioState();
       break;
     }
 

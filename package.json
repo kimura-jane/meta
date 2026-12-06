@@ -8,7 +8,7 @@
     "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "test": "node --test tests/worker.test.mjs",
     "deploy": "wrangler deploy",
-    "test:profile": "node --test tests/profile.test.mjs"
+    "test:profile": "node --test tests/profile.test.mjs tests/native-room.test.mjs"
   },
   "dependencies": {
     "partyserver": "0.5.10"

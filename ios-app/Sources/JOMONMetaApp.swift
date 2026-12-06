@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 @main
 struct JOMONMetaApp: App {
@@ -52,9 +53,9 @@ struct Entrance: View {
 private struct RoomScreen: View {
     let policy: RoomPolicy
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
     @State private var failed = false
     @State private var microphoneEnabled = false
+    @State private var microphoneDenied = false
 
     var body: some View {
         NavigationView {
@@ -77,7 +78,15 @@ private struct RoomScreen: View {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if !failed {
                         Button {
-                            microphoneEnabled.toggle()
+                            if microphoneEnabled { microphoneEnabled = false }
+                            else {
+                                AVAudioSession.sharedInstance().requestRecordPermission { granted in
+                                    DispatchQueue.main.async {
+                                        microphoneEnabled = granted
+                                        microphoneDenied = !granted
+                                    }
+                                }
+                            }
                         } label: {
                             Image(systemName: microphoneEnabled ? "mic" : "mic.slash")
                         }
@@ -93,8 +102,11 @@ private struct RoomScreen: View {
                     Button("退出") { dismiss() }
                 }
             }
-            // This draft does not advertise background voice or request its entitlement.
-            .onChange(of: phase) { if $0 == .background { dismiss() } }
+            // Background audio is owned by NativeRoomSession, not the WebView lifecycle.
+            .alert("マイクを許可してください", isPresented: $microphoneDenied) {
+                Button("設定を開く") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+                Button("閉じる", role: .cancel) {}
+            }
         }
         .navigationViewStyle(.stack)
     }

@@ -14,6 +14,10 @@ settings:
     META_ROOM_URL: ""
     META_PRIVACY_URL: ""
     META_SUPPORT_URL: ""
+packages:
+  AgoraRTC:
+    url: https://github.com/AgoraIO/AgoraRtcEngine_iOS.git
+    exactVersion: 4.5.1
 targets:
   JOMONMeta:
     type: application
@@ -21,6 +25,9 @@ targets:
     sources:
       - Sources
       - Resources
+    dependencies:
+      - package: AgoraRTC
+        product: RtcBasic
     info:
       path: Generated/Info.plist
       properties:
@@ -30,6 +37,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:

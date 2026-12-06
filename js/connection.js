@@ -448,8 +448,9 @@ function initAudioUnlockOverlay() {
     
     hostDebugLog('タップ検出!', 'success');
     
-    await unlockAudioForIOS();
-    
+    const unlockSocket = socket;
+    const unlocked = await unlockAudioForIOS();
+    if (!connected || socket !== unlockSocket || !unlocked) return;
     audioUnlocked = true;
     hideAudioUnlockOverlay();
     
@@ -1024,6 +1025,7 @@ function setupAgoraEventListeners(client) {
       if (agoraClient !== client) return;
       hostDebugLog(`購読: ${user.uid}`, 'success');
       
+      remoteUsers.set(user.uid, user);
       const audioTrack = user.audioTrack;
       if (audioTrack) {
         let playedViaWebAudio = false;
@@ -1037,7 +1039,7 @@ function setupAgoraEventListeners(client) {
             await audioContext.resume();
           }
           
-          if (agoraClient !== client) return;
+          if (agoraClient !== client || remoteUsers.get(user.uid) !== user) return;
           const mediaStreamTrack = audioTrack.getMediaStreamTrack();
           if (mediaStreamTrack) {
             const mediaStream = new MediaStream([mediaStreamTrack]);
@@ -1075,18 +1077,18 @@ function setupAgoraEventListeners(client) {
               
               user._audioElement = audioEl;
               await audioEl.play();
-              if (agoraClient !== client) { audioEl.pause(); audioEl.srcObject = null; audioEl.remove(); return; }
+              if (agoraClient !== client || remoteUsers.get(user.uid) !== user) { audioEl.pause(); audioEl.srcObject = null; audioEl.remove(); return; }
               
               hostDebugLog(`Audio要素: ${user.uid}`, 'success');
             }
           } catch (e2) {
+            if (agoraClient !== client || remoteUsers.get(user.uid) !== user) return;
             audioTrack.play();
             hostDebugLog(`デフォルト: ${user.uid}`, 'info');
           }
         }
       }
       
-      if (agoraClient === client) remoteUsers.set(user.uid, user);
     }
   });
 
@@ -1266,6 +1268,14 @@ export function requestSpeak() {
     return;
   }
 
+  // A request is a user gesture: unlock playback for listening after stepping down.
+  const requestSocket = socket;
+  if (!audioUnlocked) void unlockAudioForIOS().then(ok => {
+    if (ok && connected && socket === requestSocket) {
+      audioUnlocked = true;
+      checkAndShowAudioOverlay();
+    }
+  });
   socket.send(JSON.stringify({ type: 'requestSpeak' }));
 }
 

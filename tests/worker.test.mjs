@@ -6,8 +6,8 @@ const base = 'ws://127.0.0.1:8787/parties/main/main-stage';
 const origin = 'https://kimura-jane.github.io';
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-function connect(name) {
-  const ws = new WebSocket(base + '?name=' + encodeURIComponent(name), { origin });
+function connect(name, pageOrigin = origin) {
+  const ws = new WebSocket(base + '?name=' + encodeURIComponent(name), { origin: pageOrigin });
   const queue = [];
   ws.on('message', data => queue.push(JSON.parse(data.toString())));
   ws.on('error', () => {});
@@ -31,7 +31,7 @@ test('public access, host auth, chat, motion, stage permissions, private room', 
   const health = await fetch('http://127.0.0.1:8787/health');
   assert.equal(health.status, 200);
   assert.equal((await health.json()).protocol, 1);
-  const a = connect('host-test'), b = connect('guest-test');
+  const a = connect('host-test'), b = connect('guest-test', 'https://meta-bf3.pages.dev');
   let c;
   try {
     const ai = await a.next('initMin'), bi = await b.next('initMin');

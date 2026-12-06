@@ -58,7 +58,7 @@ final class NativeVoiceController: NSObject, AgoraRtcEngineDelegate {
             _ = old.leaveChannel(nil)
             AgoraRtcEngineKit.destroy()
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if old != nil { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         reply?("音声接続は終了しました")
     }
 
@@ -76,6 +76,7 @@ final class NativeVoiceController: NSObject, AgoraRtcEngineDelegate {
         }
         // Reuse a fully joined connection only for mute changes in the same role and mode.
         if let engine = engine, joined, role == newRole, mode == newMode {
+            if muted == !capture { completion(nil); return }
             if !capture { silence() }
             do {
                 try configureSession(capture: capture)
@@ -97,7 +98,7 @@ final class NativeVoiceController: NSObject, AgoraRtcEngineDelegate {
         do { try configureSession(capture: capture) }
         catch { completion("音声設定に失敗しました"); return }
 
-        let client = AgoraRtcEngineKit.sharedEngine(withAppId: Self.appID, delegate: self)
+        let client: AgoraRtcEngineKit = AgoraRtcEngineKit.sharedEngine(withAppId: Self.appID, delegate: self)
         engine = client
         role = newRole
         mode = newMode

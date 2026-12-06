@@ -31,10 +31,19 @@ final class NativeRoomSession: NSObject, URLSessionWebSocketDelegate {
     }
 
     func setMicrophoneAllowed(_ allowed: Bool) {
+        guard microphoneAllowed != allowed else { return }
         microphoneAllowed = allowed
         if !allowed && voice.role == "speaker" {
             voice.silence()
+            // Also cancel any in-flight join that originally requested capture.
+            let mode = voice.mode
+            voice.stop()
             emitMessage(["type": "nativeMicMuted"])
+            if authority.allowed && authority.approved && intent == "speaker" {
+                voice.apply(role: "speaker", mode: mode, muted: true, mayCapture: false) { [weak self] error in
+                    if error != nil { self?.emitAudioError() }
+                }
+            }
         }
     }
 
@@ -192,7 +201,8 @@ final class NativeRoomSession: NSObject, URLSessionWebSocketDelegate {
             }
             if role == "none" { intent = role; voice.stop(); reply(true, nil); return }
             guard socketOpen, authority.allowed,
-                  role != "speaker" || (authority.approved && foreground) else {
+                  role != "speaker" || (authority.approved && foreground),
+                  role != "listener" || authority.otherSpeakers else {
                 reply(nil, "登壇または入室の許可がありません"); return
             }
             intent = role

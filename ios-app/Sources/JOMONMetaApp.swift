@@ -91,7 +91,7 @@ private struct RoomScreen: View {
                             Image(systemName: microphoneEnabled ? "mic" : "mic.slash")
                         }
                         .accessibilityLabel(microphoneEnabled ? "アプリのマイクを止める" : "この入室中にマイクを使えるようにする")
-                        .accessibilityHint("オンにしてもマイクは開始されません。登壇したときにだけ許可を求めます。")
+                        .accessibilityHint("マイクを許可しても、登壇が承認されるまでは声を配信しません。")
                     }
                     if let support = policy.support {
                         Link(destination: support) { Image(systemName: "questionmark.circle") }

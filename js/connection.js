@@ -1204,7 +1204,7 @@ function syncAgoraAudio(force = false) {
   }
   audioQueue = audioQueue.catch(() => {}).then(async () => {
     if (!stillWanted()) return;
-    if (!force && agoraClient && audioRole === role && audioMode === mode) {
+    if (!force && agoraClient && audioRole === role && audioMode === mode && (role !== 'speaker' || localAudioTrack)) {
       audioStatus = role === 'speaker' ? 'ready' : 'idle';
       notifyAudioState();
       return;

@@ -35,8 +35,9 @@ import {
   sendEmojiThrow,
   pinComment,
   unpinComment,
-  getEmojiCategories
-} from './connection.js?v=venue-ui-20261206';
+  getEmojiCategories,
+  isBlockedConnection, safetySnapshot, setUserBlocked, safetyAction
+} from './connection.js?v=safety-20261206';
 
 import {
   initSettings,
@@ -46,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=venue-ui-20261206';
+} from './settings.js?v=safety-20261206';
 
 import {
   createAvatar,
@@ -60,9 +61,10 @@ import {
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
 import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
-import { createProfileStore, getLocalProfileStorage } from './profile.js?v=venue-ui-20261206';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=safety-20261206';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
 const savedProfile = profileStore.get();
+import { allowedText } from './safety.js?v=1';
 
 // Three.js
 let scene, camera, renderer;
@@ -595,6 +597,7 @@ function updateNameTags() {
   function placeTag(odUserId, avatarObj) {
     const t = nameTags.get(odUserId);
     if (!t || !avatarObj) return;
+    if (isBlockedConnection(odUserId)) { t.el.style.display = 'none'; return; }
 
     const pos = avatarObj.position.clone();
     pos.y += headOffset;
@@ -781,7 +784,7 @@ function updatePinnedCommentUI(comment) {
   
   if (!container) return;
 
-  if (comment) {
+  if (comment && !isBlockedConnection(comment.senderId)) {
     container.classList.remove('hidden');
     container.innerHTML = `
       <div id="pinned-comment-content">
@@ -817,6 +820,7 @@ function escapeHtml(text) {
 }
 
 function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage = false) {
+  if (isBlockedConnection(odUserId)) return;
   const chatMessages = document.getElementById('chat-messages');
   if (!chatMessages) return;
 
@@ -842,6 +846,12 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
   textContainer.appendChild(document.createTextNode(': ' + message));
 
   messageDiv.appendChild(textContainer);
+  if (!isMyMessage && odUserId!=='system') {
+    const btn=document.createElement('button');
+    btn.type='button'; btn.className='pin-btn'; btn.textContent='通報';
+    btn.addEventListener('click',()=>reportPerson(odUserId));
+    messageDiv.appendChild(btn);
+  }
 
   if (isHost) {
     const pinBtn = document.createElement('button');
@@ -869,6 +879,48 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
   }
 }
 
+function reportPerson(id) {
+  const answer=window.prompt('通報理由：1 迷惑行為／2 不適切な内容／3 スパム／4 その他','1');
+  const reason={'1':'harassment','2':'inappropriate','3':'spam','4':'other'}[answer];
+  if (!reason) return;
+  if (!safetyAction('reportUser',{targetId:id,reason})) showNotification('接続を確認してください','warn');
+}
+function refreshSafetyUI() {
+  const state=safetySnapshot();
+  remoteAvatars.forEach((u,id)=>{
+    const hidden=isBlockedConnection(id);
+    if(u.avatar) u.avatar.visible=!hidden;
+    if(hidden){ if(u.penlight) u.penlight.visible=false; stopRemoteOtagei(id); }
+  });
+  document.querySelectorAll('.chat-message').forEach(el=>{if(isBlockedConnection(el.dataset.odUserId)) el.remove();});
+  for(let i=chatMessageHistory.length-1;i>=0;i--) if(isBlockedConnection(chatMessageHistory[i].odUserId)) chatMessageHistory.splice(i,1);
+  updatePinnedCommentUI(currentPinnedComment);
+  const root=document.getElementById('safety-list'); if(!root) return;
+  root.replaceChildren();
+  const line=(label,actions)=>{
+    const row=document.createElement('div'); row.className='safety-row';
+    const span=document.createElement('span');span.textContent=label;row.append(span);
+    for(const [title,action] of actions){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=action;row.append(b);}
+    root.append(row);
+  };
+  for(const person of state.people){
+    const id=person.safetyId;if(!id)continue;
+    const isBlocked=Object.hasOwn(state.blocked,id);
+    line(person.name,[
+      [isBlocked?'解除':'ブロック',()=>{if(!setUserBlocked(id,person.name,!isBlocked))showNotification('ブロック設定を保存できません','warn');}],
+      ['通報',()=>reportPerson(person.id)],
+      ...(isHost?[['利用停止',()=>{if(confirm(person.name+' の利用を停止しますか？'))safetyAction('banUser',{safetyId:id});}]]:[])
+    ]);
+  }
+  for(const [id,name] of Object.entries(state.blocked)) if(!state.people.some(p=>p.safetyId===id)) line(name+'（ブロック中）',[['解除',()=>setUserBlocked(id,name,false)]]);
+  if(isHost){
+    for(const r of state.reports) line('通報：'+r.name+' / '+({harassment:'迷惑行為',inappropriate:'不適切な内容',spam:'スパム',other:'その他'}[r.reason]||r.reason)+(r.message?' / 最近の発言：'+r.message:''),[
+      ['利用停止',()=>{if(confirm(r.name+' の利用を停止しますか？'))safetyAction('banUser',{safetyId:r.targetId});}],
+      ['対応済み',()=>safetyAction('resolveReport',{reportId:r.id})]]);
+    for(const [id,name] of state.bans) line('利用停止中：'+name,[['解除',()=>{if(confirm('利用停止を解除しますか？'))safetyAction('unbanUser',{safetyId:id});}]]);
+  }
+  if(!root.childNodes.length) root.textContent='参加者はいません';
+}
 function refreshChatPinButtons() {
   const chatMessages = document.getElementById('chat-messages');
   if (!chatMessages || !isHost) return;
@@ -938,7 +990,8 @@ async function init() {
   debugLog('Penlight created and added to scene', 'success');
 
   initSettings(myUserName, {
-    onPanelChange: (open) => { settingsOpen = open; lastSceneRender = -Infinity; },
+    onPanelChange: (open) => { settingsOpen = open; lastSceneRender = -Infinity; if(open){refreshSafetyUI();if(isHost)safetyAction('safetyList');} },
+    validateName: name => allowedText(name,60),
     onNameChange: (newName) => {
       const oldName = myUserName;
       myUserName = newName;
@@ -1201,7 +1254,7 @@ function setupConnection() {
     },
 
     onReaction: (odUserId, reactionType, color) => {
-      if (!isContentAllowed()) return;
+      if (!isContentAllowed() || isBlockedConnection(odUserId)) return;
 
       debugLog(`[Callback] Reaction from ${odUserId}: ${reactionType}`, 'info');
       const userData = remoteAvatars.get(odUserId);
@@ -1270,6 +1323,8 @@ function setupConnection() {
       updatePinnedCommentUI(comment);
     },
 
+    onSafetyChange: refreshSafetyUI,
+    onSafetyNotice: message => showNotification(message,'info'),
     onAudioStateChange: () => updateMicrophoneUI(),
 
     onSpeakApproved: () => {
@@ -1288,7 +1343,7 @@ function setupConnection() {
     },
 
     onSpeakerJoined: (odUserId, userName) => {
-      if (!isContentAllowed()) return;
+      if (!isContentAllowed() || isBlockedConnection(odUserId)) return;
 
       debugLog(`[Callback] Speaker joined: ${odUserId} (${userName})`);
       const userData = remoteAvatars.get(odUserId);
@@ -1785,6 +1840,7 @@ function submitChat(input) {
 
   const message = input.value.trim();
   if (!message) return;
+  if (!allowedText(message,2000)) { showNotification('不適切な内容は送信できません','warn'); return; }
 
   sendChat(message);
   input.value = '';

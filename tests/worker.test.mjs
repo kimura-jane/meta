@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import { randomBytes } from 'node:crypto';
 
 const base = 'ws://127.0.0.1:8787/parties/main/main-stage';
 const origin = 'https://kimura-jane.github.io';
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-function connect(name, pageOrigin = origin) {
+function connect(name, pageOrigin = origin, safetyToken = randomBytes(32).toString('hex')) {
   const ws = new WebSocket(base + '?name=' + encodeURIComponent(name), { origin: pageOrigin });
   const queue = [];
   ws.on('message', data => queue.push(JSON.parse(data.toString())));
+  ws.on('open',()=>ws.send(JSON.stringify({type:'requestInit',userName:name,safetyToken})));
   ws.on('error', () => {});
   return {
     ws, queue,
@@ -43,10 +45,18 @@ test('public access, host auth, chat, motion, stage permissions, private room', 
     assert.equal((await b.next('error')).code, 'NOT_HOST');
     a.send('hostAuth', { password: 'local-test-host' });
     assert.equal((await a.next('hostAuthResult')).ok, true);
+    b.send('chat',{message:'死 ね'});
+    assert.equal((await b.next('error')).code,'CONTENT_REJECTED');
     b.send('chat', { message: 'chat-test', name: 'forged-name' });
     const chat = await a.next('chat');
     assert.equal(chat.message, 'chat-test');
     assert.equal(chat.name, 'guest-test');
+    b.send('reportUser',{targetId:ai.yourId,reason:'harassment'});
+    await b.next('reportAccepted');
+    const reports=await a.next('safetyState',s=>s.reports.length>0);
+    assert.equal(reports.reports[0].reason,'harassment');
+    a.send('resolveReport',{reportId:reports.reports[0].id});
+    await a.next('safetyState',s=>s.reports.length===0);
     b.send('position', { x: 1, y: 0, z: 2 });
     assert.equal((await a.next('position')).x, 1);
     b.send('requestSpeak');
@@ -72,4 +82,20 @@ test('public access, host auth, chat, motion, stage permissions, private room', 
   } finally {
     for (const client of [a,b,c]) if (client) client.ws.terminate();
   }
+});
+
+test('installation block persists after reconnect; only hosts can ban',async()=>{
+ const token=randomBytes(32).toString('hex');
+ const h=connect('moderator'),g=connect('guest',origin,token);let retry;
+ try {
+  const hi=await h.next('initMin'),gi=await g.next('initMin');
+  await h.next('init');const init=await g.next('init');const key=init.users[gi.yourId].safetyId;
+  h.send('hostAuth',{password:'local-test-host'});await h.next('hostAuthResult');
+  g.send('banUser',{safetyId:key});assert.equal((await g.next('error')).code,'NOT_HOST');
+  h.send('banUser',{safetyId:key});await g.next('error',e=>e.code==='BANNED');
+  await h.next('safetyState',s=>s.bans.some(b=>b[0]===key));
+  retry=connect('renamed',origin,token);
+  await retry.next('error',e=>e.code==='BANNED');
+  h.send('unbanUser',{safetyId:key});await h.next('safetyState',s=>!s.bans.some(b=>b[0]===key));
+ }finally{for(const c of [h,g,retry])if(c)c.ws.terminate();}
 });

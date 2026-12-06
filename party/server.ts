@@ -2,6 +2,7 @@
 
 import { Server, routePartykitRequest } from "partyserver";
 import type { Connection, ConnectionContext } from "partyserver";
+import { allowedText } from "../js/safety.js";
 
 type Env = { Main: DurableObjectNamespace<MetaRoom>; HOST_PASSWORD?: string; ROOM_PASSWORD?: string };
 
@@ -14,6 +15,7 @@ type Env = { Main: DurableObjectNamespace<MetaRoom>; HOST_PASSWORD?: string; ROO
 // --------------------------------------------
 interface User {
   id: string;
+  safetyId: string;
   name: string;
   x: number;
   y: number;
@@ -47,6 +49,84 @@ export class MetaRoom extends Server<Env> {
 
   async onStart() {
     this.secretMode = (await this.ctx.storage.get<boolean>('secretMode')) === true;
+    this.banned = new Map(await this.ctx.storage.get<[string,string][]>('safety:bans') || []);
+    this.reports = await this.ctx.storage.get<any[]>('safety:reports') || [];
+  }
+
+  identities = new Map<string,string>();
+  banned = new Map<string,string>();
+  reports: any[] = [];
+  lastChat = new Map<string,{at:number,message:string}>();
+  lastReport = new Map<string,number>();
+  async identify(conn: Connection, data: any) {
+    if (this.identities.has(conn.id)) return true;
+    if (typeof data.safetyToken !== 'string' || !/^[a-f0-9]{64}$/.test(data.safetyToken)) {
+      this.send(conn, {type:'error',code:'UPDATE_REQUIRED'});
+      conn.close(4003,'Update required');
+      return false;
+    }
+    const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(data.safetyToken));
+    const id = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+    if (this.banned.has(id)) {
+      this.send(conn,{type:'error',code:'BANNED'});
+      conn.close(4003,'Access suspended');
+      return false;
+    }
+    this.identities.set(conn.id,id);
+    if (!this.secretMode) this.authed.add(conn.id);
+    return true;
+  }
+  sendSafety(conn: Connection) {
+    if (this.isHost(conn.id)) this.send(conn,{type:'safetyState',reports:this.reports,bans:[...this.banned]});
+  }
+  publishSafety() {
+    for (const conn of this.getConnections()) this.sendSafety(conn);
+  }
+  async handleSafety(conn: Connection,data:any) {
+    if (!this.canAccessContent(conn.id) || !this.joined.has(conn.id)) return;
+    if (data.type === 'reportUser') {
+      const target = this.users.get(data.targetId);
+      const reporter = this.identities.get(conn.id);
+      if (!target || !reporter || target.safetyId === reporter) return;
+      if (!['harassment','inappropriate','spam','other'].includes(data.reason)) return;
+      const now = Date.now();
+      if (now - (this.lastReport.get(conn.id)||0) < 10000 || this.reports.length >= 500) {
+        this.send(conn,{type:'error',code:'REPORT_LIMIT'}); return;
+      }
+      this.lastReport.set(conn.id,now);
+      const report = {id:crypto.randomUUID(),at:now,targetId:target.safetyId,name:target.name,reason:data.reason,message:this.lastChat.get(target.id)?.message || ''};
+      const next = [...this.reports,report];
+      await this.ctx.storage.put('safety:reports',next);
+      this.reports=next;
+      this.send(conn,{type:'reportAccepted'});
+      this.publishSafety();
+      return;
+    }
+    if (!this.isHost(conn.id)) { this.send(conn,{type:'error',code:'NOT_HOST'}); return; }
+    if (data.type === 'safetyList') { this.sendSafety(conn); return; }
+    if (data.type === 'resolveReport') {
+      const next=this.reports.filter(r=>r.id!==data.reportId);
+      await this.ctx.storage.put('safety:reports',next); this.reports=next; this.publishSafety(); return;
+    }
+    const id=data.safetyId;
+    if (typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id)) return;
+    const next=new Map(this.banned);
+    if (data.type==='banUser') {
+      const active=[...this.users.values()].find(u=>u.safetyId===id);
+      const reported=this.reports.find(r=>r.targetId===id);
+      if ((!active&&!reported)||id===this.identities.get(conn.id)||[...this.hosts].some(h=>this.identities.get(h)===id)||next.size>=10000) return;
+      next.set(id,active?.name||reported?.name||'ゲスト');
+    } else if (data.type==='unbanUser') next.delete(id);
+    else return;
+    await this.ctx.storage.put('safety:bans',[...next]); this.banned=next;
+    if (data.type==='banUser') {
+      for (const c of this.getConnections()) if(this.identities.get(c.id)===id) {
+        this.send(c,{type:'error',code:'BANNED'});
+        this.onClose(c);
+        c.close(4003,'Access suspended');
+      }
+    }
+    this.publishSafety();
   }
 
   // 状態
@@ -112,6 +192,8 @@ export class MetaRoom extends Server<Env> {
   }
 
   canAccessContent(id: string): boolean {
+    const identity = this.identities.get(id);
+    if (!identity || this.banned.has(identity)) return false;
     if (!this.secretMode) return true;
     return this.isAuthed(id);
   }
@@ -201,7 +283,8 @@ export class MetaRoom extends Server<Env> {
 
     const user: User = {
       id: conn.id,
-      name: userName || "ゲスト",
+      safetyId: this.identities.get(conn.id)!,
+      name: allowedText(userName,60) ? userName : "ゲスト",
       x: Math.random() * 10 - 5,
       y: 0,
       z: Math.random() * 10 - 5
@@ -215,7 +298,8 @@ export class MetaRoom extends Server<Env> {
     this.broadcastAllowed({
       type: "userJoin",
       odUserId: conn.id,
-      userName: user.name
+      userName: user.name,
+      safetyId: user.safetyId
     }, conn.id);
   }
 
@@ -232,10 +316,7 @@ export class MetaRoom extends Server<Env> {
 
     this.sendInitMin(conn);
 
-    if (!this.secretMode) {
-      this.authed.add(conn.id);
-      this.completeJoin(conn, userName);
-    }
+    // Wait for requestInit with a private, persistent installation token.
   }
 
   onClose(conn: Connection) {
@@ -250,6 +331,9 @@ export class MetaRoom extends Server<Env> {
     this.hosts.delete(conn.id);
     this.authFail.delete(conn.id);
     this.connectionIPs.delete(conn.id);
+    this.identities.delete(conn.id);
+    this.lastChat.delete(conn.id);
+    this.lastReport.delete(conn.id);
 
     if (user) {
       this.broadcastAllowed({
@@ -275,10 +359,14 @@ export class MetaRoom extends Server<Env> {
 
     if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
     const type = data.type;
-
+    if (type !== 'requestInit' && !this.identities.has(sender.id)) return;
+    if (this.banned.has(this.identities.get(sender.id)||'')) return;
     switch (type) {
+      case 'reportUser': case 'safetyList': case 'resolveReport': case 'banUser': case 'unbanUser':
+        await this.handleSafety(sender,data);
+        break;
       case "requestInit":
-        this.handleRequestInit(sender, data);
+        if (await this.identify(sender,data)) this.handleRequestInit(sender, data);
         break;
       case "auth":
         this.handleAuth(sender, data);
@@ -414,6 +502,7 @@ export class MetaRoom extends Server<Env> {
 
         const userName = this.users.get(conn.id)?.name || "主催者";
       this.completeJoin(conn, userName);
+      this.sendSafety(conn);
 
     } else {
       const newFails = this.recordAuthFailure(conn.id);
@@ -546,6 +635,9 @@ export class MetaRoom extends Server<Env> {
   handleAvatarChange(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
+    const avatarFiles = new Set(['12444.png','12555.png','IMG_1677.png','IMG_1861.png','IMG_1889.png','IMG_2958.png','IMG_3264.png','IMG_3267.png','IMG_3269.png','IMG_3325.png','IMG_3326.png','IMG_3327.webp','IMG_3328.webp','IMG_7483.png','onigiriya_kanatake_512.png','IMG_3898.png','IMG_3899.png','IMG_3900.png','IMG_3901.png','IMG_3902.jpeg','dogu-3d.svg']);
+    const prefix='https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
+    if (typeof data.imageUrl!=='string'||!data.imageUrl.startsWith(prefix)||!avatarFiles.has(data.imageUrl.slice(prefix.length).replace(/\?avatar=3d$/,''))) return;
     const user = this.users.get(conn.id);
     if (user) {
       user.avatarUrl = data.imageUrl;
@@ -565,7 +657,7 @@ export class MetaRoom extends Server<Env> {
     if (!this.canAccessContent(conn.id)) return;
 
     const user = this.users.get(conn.id);
-    if (typeof data.name !== 'string' || data.name.length > 60) return;
+    if (!allowedText(data.name,60)) { this.send(conn,{type:'error',code:'CONTENT_REJECTED'}); return; }
     if (user) {
       user.name = data.name || user.name;
     }
@@ -597,7 +689,11 @@ export class MetaRoom extends Server<Env> {
   handleChat(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
-    if (typeof data.message !== 'string' || data.message.length > 2000) return;
+    if (!this.joined.has(conn.id)) return;
+    if (!allowedText(data.message,2000)) { this.send(conn,{type:'error',code:'CONTENT_REJECTED'}); return; }
+    const now=Date.now();
+    if (now-(this.lastChat.get(conn.id)?.at||0)<600) { this.send(conn,{type:'error',code:'CHAT_RATE'}); return; }
+    this.lastChat.set(conn.id,{at:now,message:data.message});
     this.broadcastAllowed({
       type: "chat",
       senderId: conn.id,
@@ -612,8 +708,8 @@ export class MetaRoom extends Server<Env> {
   handleEmojiThrow(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
+    if (!['🙌','👏','🔥','🩷','❤️','❤️‍🔥','🎉','🎊','🎁','✨','🥇','💩','🧠','💢','🐼','👼','⚾️','🏀','⚽️','🏇','🍙','🍌','🍻','🍾'].includes(data.emoji)) return;
     const user = this.users.get(conn.id);
-    
     this.broadcastAllowed({
       type: "emojiThrow",
       emoji: data.emoji,
@@ -633,7 +729,9 @@ export class MetaRoom extends Server<Env> {
       return;
     }
 
-    this.pinnedComment = data.comment;
+    const target=this.users.get(data.comment?.senderId);
+    if (!target || !allowedText(data.comment?.message,2000)) return;
+    this.pinnedComment = {senderId:target.id,senderName:target.name,message:data.comment.message};
 
     this.broadcastAllowed({
       type: "pinComment",
@@ -827,6 +925,7 @@ export class MetaRoom extends Server<Env> {
       return;
     }
 
+    if (!allowedText(data.message,2000)) { this.send(conn,{type:"error",code:"CONTENT_REJECTED"}); return; }
     this.broadcastAllowed({
       type: "announce",
       message: data.message

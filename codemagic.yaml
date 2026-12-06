@@ -16,6 +16,7 @@ workflows:
         script: |
           set -eu
           python3 ios-app/tools/preflight.py
+          python3 -m unittest discover -s ios-app/tools -p "test_*.py"
           command -v xcodegen >/dev/null || brew install xcodegen
           cd ios-app && xcodegen generate
       - name: Build and test on an iPhone simulator
@@ -74,6 +75,10 @@ workflows:
         distribution_type: app_store
         bundle_identifier: com.tateana.app
     scripts:
+      - name: Verify release gate
+        script: |
+          echo "0.1.1 background audio candidate: run the simulator workflow first. Upload is locked until integration is reviewed."
+          exit 1
       - name: Read Apple Team ID from the installed App Store profile
         script: |
           set -eu
@@ -82,6 +87,7 @@ workflows:
         script: |
           set -eu
           python3 ios-app/tools/preflight.py --release
+          python3 -m unittest discover -s ios-app/tools -p "test_*.py"
           python3 ios-app/tools/verify_testflight.py --configure-project ios-app/project.yml
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version

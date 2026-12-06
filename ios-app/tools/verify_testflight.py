@@ -10,8 +10,8 @@ from urllib.parse import urlsplit
 
 def settings():
     build = os.getenv("META_BUILD_NUMBER", "")
-    if not re.fullmatch(r"[1-9][0-9]{0,3}", build):
-        raise ValueError("META_BUILD_NUMBER: set the next unused integer from 1 to 9999")
+    if not re.fullmatch(r"[1-9][0-9]{0,3}", build) or int(build) < 2:
+        raise ValueError("META_BUILD_NUMBER: set the next unused integer from 2 to 9999")
     values = {k: os.environ[k] for k in
               ("APP_BUNDLE_ID", "APPLE_TEAM_ID", "META_ROOM_URL", "META_PRIVACY_URL", "META_SUPPORT_URL")}
     if any(urlsplit(values[k]).query or urlsplit(values[k]).fragment for k in
@@ -52,6 +52,8 @@ def verify_ipa(path, values):
             "CFBundleDevelopmentRegion": "ja",
             "CFBundleLocalizations": ["ja"],
             "CFBundleIdentifier": values["APP_BUNDLE_ID"],
+            "CFBundleShortVersionString": "0.1.1",
+            "UIBackgroundModes": ["audio"],
             "CFBundleVersion": values["META_BUILD_NUMBER"],
             "MetaRoomURL": values["META_ROOM_URL"],
             "MetaPrivacyURL": values["META_PRIVACY_URL"],

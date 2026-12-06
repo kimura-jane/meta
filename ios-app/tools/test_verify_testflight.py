@@ -11,11 +11,11 @@ from verify_testflight import configure_project, settings, verify_ipa
 ENV = dict(APP_BUNDLE_ID="com.tateana.app", APPLE_TEAM_ID="T123456789",
            META_ROOM_URL="https://stage.beta-fixture.net/",
            META_PRIVACY_URL="https://support.beta-fixture.net/privacy",
-           META_SUPPORT_URL="https://support.beta-fixture.net/help", META_BUILD_NUMBER="1")
+           META_SUPPORT_URL="https://support.beta-fixture.net/help", META_BUILD_NUMBER="2")
 
 class TestTestFlight(unittest.TestCase):
     def test_rejects_zero_and_url_tokens(self):
-        with patch.dict(os.environ, ENV | {"META_BUILD_NUMBER": "0"}, clear=True):
+        with patch.dict(os.environ, ENV | {"META_BUILD_NUMBER": "1"}, clear=True):
             with self.assertRaisesRegex(ValueError, "META_BUILD_NUMBER"):
                 settings()
         with patch.dict(os.environ, ENV | {"META_ROOM_URL": ENV["META_ROOM_URL"] + "?token=fixture"}, clear=True):
@@ -33,7 +33,7 @@ class TestTestFlight(unittest.TestCase):
 
     def test_real_ipa_metadata_checks_with_fixture(self):
         info = {"CFBundleDisplayName": "竪穴式生住居",
-                "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja"], "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+                "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja"], "CFBundleShortVersionString": "0.1.1", "CFBundleVersion": "2", "UIBackgroundModes": ["audio"],
                 "CFBundleIdentifier": ENV["APP_BUNDLE_ID"], "DTSDKName": "iphoneos27.2",
                 "MinimumOSVersion": "15.0", "MetaRoomURL": ENV["META_ROOM_URL"],
                 "MetaSupportURL": ENV["META_SUPPORT_URL"], "MetaPrivacyURL": ENV["META_PRIVACY_URL"]}
@@ -48,8 +48,14 @@ class TestTestFlight(unittest.TestCase):
                             z.writestr(prefix + artifact, b"fixture")
             write(info)
             verify_ipa(p, ENV)
-            write(info | {"CFBundleVersion": "2"})
+            write(info | {"CFBundleVersion": "1"})
             with self.assertRaisesRegex(ValueError, "CFBundleVersion"):
+                verify_ipa(p, ENV)
+            write(info | {"CFBundleShortVersionString": "0.1.0"})
+            with self.assertRaisesRegex(ValueError, "CFBundleShortVersionString"):
+                verify_ipa(p, ENV)
+            write(info | {"UIBackgroundModes": []})
+            with self.assertRaisesRegex(ValueError, "UIBackgroundModes"):
                 verify_ipa(p, ENV)
             write(info | {"CFBundleDevelopmentRegion": "en"})
             with self.assertRaisesRegex(ValueError, "CFBundleDevelopmentRegion"):

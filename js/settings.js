@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=profile-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=venue-ui-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -258,7 +258,7 @@ function createSettingsUI() {
     right: -350px;
     width: min(320px, 100vw);
     height: 100%;
-    background: linear-gradient(180deg, rgba(20,20,30,0.98) 0%, rgba(30,20,40,0.98) 100%);
+    background: #202123;
     z-index: 1001;
     transition: right 0.3s ease;
     overflow-y: auto;
@@ -272,33 +272,20 @@ function createSettingsUI() {
       <button id="close-settings" aria-label="設定を閉じる" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">×</button>
     </div>
 
-    <div style="margin-bottom: 20px;">
-      <button id="request-speak-btn" style="
-        width: 100%;
-        padding: 12px;
-        background: linear-gradient(135deg, #ff0066 0%, #ff66ff 100%);
-        border: none;
-        border-radius: 8px;
-        color: white;
-        font-size: 16px;
-        font-weight: bold;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 15px rgba(255, 0, 102, 0.4);
-      ">登壇リクエスト</button>
-    </div>
-
-    <div style="margin-bottom: 20px;">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ff66ff;">アバター選択</h3>
+    <details class="menu-section" id="avatar-section">
+      <summary>アバター</summary>
+      <div class="menu-body">
       <div class="avatar-mode" role="group" aria-label="アバター表示形式">
         <button id="avatar-mode-3d" type="button" aria-pressed="true">3D</button>
-        <button id="avatar-mode-2d" type="button" aria-pressed="false">元の画像 2D</button>
+        <button id="avatar-mode-2d" type="button" aria-pressed="false">2D</button>
       </div>
       <div id="avatar-grid" class="avatar-grid"></div>
-    </div>
+      </div>
+    </details>
 
-    <div style="margin-bottom: 20px;">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #66ffff;">一般設定</h3>
+    <details class="menu-section" open>
+      <summary>プロフィール・表示</summary>
+      <div class="menu-body">
 
       <div style="margin-bottom: 12px;">
         <label style="font-size: 12px; color: #aaa;">名前</label>
@@ -349,10 +336,12 @@ function createSettingsUI() {
         cursor:pointer;
         margin-top:8px;
       ">カメラ視点リセット</button>
-    </div>
+      </div>
+    </details>
 
-    <div style="margin-bottom: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1);">
-      <h3 style="font-size: 14px; margin-bottom: 10px; color: #ffaa00;">主催者ログイン</h3>
+    <details class="menu-section" id="host-section">
+      <summary>主催者</summary>
+      <div class="menu-body">
 
       <div id="host-login-area">
         <input type="password" id="host-password" placeholder="パスワード" aria-label="主催者パスワード" autocomplete="current-password" autocapitalize="none" spellcheck="false" style="
@@ -368,7 +357,7 @@ function createSettingsUI() {
         <button id="host-login-btn" style="
           width:100%;
           padding:10px;
-          background: linear-gradient(135deg, #ffaa00 0%, #ff6600 100%);
+          background: #e2c39a;
           border:none;
           border-radius:4px;
           color:white;
@@ -380,7 +369,7 @@ function createSettingsUI() {
 
       <div id="host-controls" style="display:none;">
         <div style="background: rgba(226,195,154,0.10); padding:10px; border-radius:8px; margin-bottom:15px;">
-          <span style="color:#e2c39a; font-weight:bold;">主催者モード有効</span>
+          <span style="color:#e2c39a;">ログイン済み</span>
         </div>
 
         <!-- 音声モード -->
@@ -487,9 +476,13 @@ function createSettingsUI() {
           cursor:pointer;
         ">ログアウト</button>
       </div>
-    </div>
+      </div>
+    </details>
   `;
 
+  panel.classList.add('hidden');
+  settingsBtn.setAttribute('aria-expanded', 'false');
+  settingsBtn.setAttribute('aria-controls', 'settings-panel');
   document.body.appendChild(panel);
   document.getElementById('user-name-input').value = currentSettings.userName;
 
@@ -532,6 +525,10 @@ function createSettingsUI() {
   tab2d.onclick = () => { if (mode !== '2d') { mode = '2d'; drawAvatarChoices(); } };
   // Load previews only after settings is opened, not during room startup.
 
+  document.getElementById('avatar-section').addEventListener('toggle', event => {
+    if (event.currentTarget.open && !avatarChoicesReady) drawAvatarChoices();
+  });
+
   // --- 背景
   const bgSelection = document.getElementById('background-selection');
   STAGE_BACKGROUNDS.forEach(bg => {
@@ -565,29 +562,34 @@ function createSettingsUI() {
   settingsBtn.onclick = () => {
     if (callbacks.onPanelChange) callbacks.onPanelChange(true);
     overlay.style.display = 'block';
+    panel.classList.remove('hidden');
     panel.style.right = '0';
+    settingsBtn.setAttribute('aria-expanded', 'true');
     if (nameTagLayer) nameTagLayer.style.display = 'none';
     updateAgoraModeUI();
     updateDebugToggleUI();
-    if (!avatarChoicesReady) requestAnimationFrame(() => { if (!avatarChoicesReady && overlay.style.display === 'block') drawAvatarChoices(); });
+    if (document.getElementById('avatar-section').open && !avatarChoicesReady) drawAvatarChoices();
   };
 
   overlay.onclick = () => {
     if (callbacks.onPanelChange) callbacks.onPanelChange(false);
     overlay.style.display = 'none';
+    panel.classList.add('hidden');
     panel.style.right = '-350px';
+    settingsBtn.setAttribute('aria-expanded', 'false');
     if (nameTagLayer) nameTagLayer.style.display = 'block';
   };
 
   document.getElementById('close-settings').onclick = () => {
     if (callbacks.onPanelChange) callbacks.onPanelChange(false);
     overlay.style.display = 'none';
+    panel.classList.add('hidden');
     panel.style.right = '-350px';
+    settingsBtn.setAttribute('aria-expanded', 'false');
     if (nameTagLayer) nameTagLayer.style.display = 'block';
   };
 
   // --- 一般UI
-  document.getElementById('request-speak-btn').onclick = () => { if (callbacks.onRequestSpeak) callbacks.onRequestSpeak(); };
 
   document.getElementById('save-name-btn').onclick = () => {
     const newName = document.getElementById('user-name-input').value.trim().slice(0, 60);

@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=profile-20261206';
+import { setHostAuthResult } from './settings.js?v=venue-ui-20261206';
 
 // --------------------------------------------
 // 設定
@@ -391,40 +391,16 @@ async function unlockAudioForIOS() {
 // --------------------------------------------
 function showAudioUnlockOverlay() {
   const overlay = document.getElementById('audio-unlock-overlay');
-  if (!overlay) {
-    hostDebugLog('オーバーレイ要素なし', 'error');
-    return;
-  }
-  
-  overlay.style.cssText = `
-    display: flex !important;
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    background: rgba(0, 0, 0, 0.85) !important;
-    align-items: center !important;
-    justify-content: center !important;
-    z-index: 99999 !important;
-    cursor: pointer !important;
-    pointer-events: auto !important;
-  `;
-  
+  if (!overlay) return;
+  overlay.style.cssText = '';
   overlay.classList.add('show');
-  hostDebugLog('オーバーレイ表示', 'info');
 }
 
 function hideAudioUnlockOverlay() {
   const overlay = document.getElementById('audio-unlock-overlay');
-  if (overlay) {
-    overlay.style.cssText = `
-      display: none !important;
-      pointer-events: none !important;
-    `;
-    overlay.classList.remove('show');
-    hostDebugLog('オーバーレイ非表示', 'info');
-  }
+  if (!overlay) return;
+  overlay.style.cssText = '';
+  overlay.classList.remove('show');
 }
 
 let overlayInitialized = false;
@@ -439,7 +415,7 @@ function initAudioUnlockOverlay() {
   }
   
   overlayInitialized = true;
-  overlay.style.display = 'none';
+  overlay.classList.remove('show');
   
   const handleTap = async (e) => {
     e.preventDefault();
@@ -460,14 +436,7 @@ function initAudioUnlockOverlay() {
     }
   };
   
-  overlay.addEventListener('click', handleTap, true);
-  overlay.addEventListener('touchend', handleTap, { capture: true, passive: false });
-  
-  const content = overlay.querySelector('.audio-unlock-content');
-  if (content) {
-    content.addEventListener('click', handleTap, true);
-    content.addEventListener('touchend', handleTap, { capture: true, passive: false });
-  }
+  overlay.querySelector('.audio-unlock-content')?.addEventListener('click', handleTap);
   
   hostDebugLog('オーバーレイ初期化完了', 'success');
 }
@@ -1302,21 +1271,11 @@ export function stopSpeaking(notifyServer = true) {
 
 function updateSpeakerButton() {
   const btn = document.getElementById('request-stage-btn');
-  const btnPanel = document.getElementById('request-stage-btn-panel');
-
-  const updateBtn = (b) => {
-    if (!b) return;
-    if (isSpeaker) {
-      b.textContent = `🎤 登壇中 (${speakerCount}/5)`;
-      b.style.background = 'linear-gradient(135deg, #00c853, #69f0ae)';
-    } else {
-      b.textContent = `🎤 登壇リクエスト (${speakerCount}/5)`;
-      b.style.background = '';
-    }
-  };
-
-  updateBtn(btn);
-  updateBtn(btnPanel);
+  if (btn) {
+    btn.classList.toggle('hidden', isSpeaker);
+    btn.disabled = !connected || !canAccessContent() || isSpeaker;
+    btn.textContent = '登壇';
+  }
 }
 
 export async function toggleMic() {

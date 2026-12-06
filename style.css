@@ -1248,3 +1248,55 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
     #settings-panel, .action-btn, #chat-submit, #mic-toggle-btn, .notification, #audio-unlock-overlay { transition: none !important; }
 }
+
+/* Venue HUD: the 3D scene stays visible. No decorative cards or animated chrome. */
+#room-info { background: rgba(20,21,23,.72); border: 0; padding: 7px 10px; border-radius: 8px; }
+#room-title { font-family: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0; }
+#room-stats { margin-top: 3px; gap: 10px; font-size: 11px; }
+#settings-btn { width: 44px !important; height: 44px !important; border: 0 !important; border-radius: 10px !important; }
+#request-stage-btn { position: fixed; top: var(--ui-top); right: calc(var(--ui-right) + 52px); min-height: 44px; min-width: 56px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--ui-surface); color: var(--ui-text); font-size: 14px; z-index: 501; pointer-events: auto; }
+#request-stage-btn:disabled { opacity: .45; }
+#speaker-controls { right: calc(var(--ui-right) + 52px); gap: 6px; }
+#mic-toggle-btn, #leave-stage-btn { min-height: 44px; font-size: 13px; padding: 0 10px; }
+#joystick-container { position: fixed; left: var(--ui-left); bottom: var(--ui-bottom); z-index: 500; }
+#joystick-base { width: 104px; height: 104px; background: rgba(22,23,25,.45); border: 1px solid rgba(255,255,255,.55); }
+#joystick-stick { width: 44px; height: 44px; background: rgba(242,241,237,.88); border: 0; }
+#controls-area { width: auto; max-width: none; align-items: flex-end; }
+#action-buttons { gap: 8px; }
+.action-btn, .action-btn:hover { width: 48px; height: 48px; background: rgba(24,25,27,.78); border: 0; border-radius: 10px; }
+.action-btn.active { background: var(--ui-accent); }
+#chat-container { bottom: calc(var(--ui-bottom) + 118px); width: min(300px, calc(100vw - var(--ui-left) - var(--ui-right))); min-width: 0; }
+#chat-messages { background: rgba(20,21,23,.62); border: 0; max-height: min(22vh, 140px); padding: 6px 9px; }
+#chat-toggle { display: flex; gap: 7px; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; color: var(--ui-text); background: var(--ui-surface); font-size: 13px; }
+#chat-toggle svg { pointer-events: none; }
+#chat-container.chat-compact #chat-form { display: none; }
+#chat-container:not(.chat-compact) #chat-form { margin-top: 5px; }
+#emoji-panel, #penlight-colors { bottom: calc(var(--ui-bottom) + 60px); }
+#audio-unlock-overlay { display: none !important; position: fixed !important; inset: auto !important; top: calc(var(--ui-top) + 60px) !important; left: var(--ui-left) !important; width: auto !important; height: auto !important; background: none !important; z-index: 600 !important; pointer-events: none !important; }
+#audio-unlock-overlay.show { display: block !important; }
+.audio-unlock-content { display: flex; flex-direction: row; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; pointer-events: auto; cursor: pointer; font: inherit; }
+.audio-unlock-icon { display: flex; align-items: center; }
+.audio-unlock-icon svg { width: 19px; height: 19px; }
+.audio-unlock-title { font-size: 13px; font-weight: 500; }
+#settings-overlay { background: rgba(0,0,0,.14) !important; }
+#settings-panel { width: min(320px, 86vw) !important; border: 0 !important; }
+.menu-section { border-top: 1px solid #414143; margin: 0; }
+.menu-section summary { display: flex; align-items: center; min-height: 52px; cursor: pointer; font-size: 15px; font-weight: 500; list-style: none; }
+.menu-section summary::-webkit-details-marker { display: none; }
+.menu-section summary::after { content: ''; width: 7px; height: 7px; border-right: 1.5px solid var(--ui-muted); border-bottom: 1.5px solid var(--ui-muted); transform: rotate(-45deg); margin-left: auto; margin-right: 4px; }
+.menu-section[open] summary::after { transform: rotate(45deg); }
+.menu-body { padding: 0 0 14px; }
+#settings-panel #host-controls > div { border-radius: 4px !important; box-shadow: none !important; }
+@media (max-width: 480px) {
+  #room-info { max-width: calc(100vw - 150px); }
+  #speaker-controls { top: calc(var(--ui-top) + 56px); right: var(--ui-right); flex-direction: row; }
+  #room-title { font-size: 14px; }
+  #chat-container { width: min(270px, calc(100vw - var(--ui-left) - var(--ui-right))); }
+}
+@media (max-height: 450px) {
+  #joystick-base { width: 76px; height: 76px; }
+  #joystick-stick { width: 34px; height: 34px; }
+  #chat-container { bottom: calc(var(--ui-bottom) + 86px); width: min(240px, 42vw); }
+  #chat-messages { max-height: 54px; }
+  #room-info { max-width: 45vw; }
+}

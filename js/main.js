@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=profile-20261206';
+} from './connection.js?v=venue-ui-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=profile-20261206';
+} from './settings.js?v=venue-ui-20261206';
 
 import {
   createAvatar,
@@ -60,7 +60,7 @@ import {
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
 import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
-import { createProfileStore, getLocalProfileStorage } from './profile.js?v=profile-20261206';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=venue-ui-20261206';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
 const savedProfile = profileStore.get();
 
@@ -502,6 +502,8 @@ function refreshSecretGateUI() {
 }
 
 function enableContentUI(enable) {
+  const stageButton = document.getElementById('request-stage-btn');
+  if (stageButton) stageButton.disabled = !enable || !getState().connected || getState().isSpeaker;
   const chatForm = document.getElementById('chat-form');
   const chatInput = document.getElementById('chat-input');
   const actionBar = document.getElementById('action-buttons');
@@ -1034,6 +1036,13 @@ async function init() {
   setupConnection();
 
   setupChatUI();
+  const stageButton = document.getElementById('request-stage-btn');
+  stageButton?.addEventListener('click', () => {
+    const state = getState();
+    if (!isContentAllowed() || !state.connected || state.isSpeaker) return;
+    requestSpeak();
+    showNotification('登壇リクエストを送信しました', 'info');
+  });
   setupActionButtons();
   setupSpeakerControls();
   setupJoystick();
@@ -1336,6 +1345,8 @@ function setupConnection() {
 
     onConnectedChange: (connected) => {
       debugLog(`[Callback] Connection changed: ${connected}`, connected ? 'success' : 'warn');
+      const stageButton = document.getElementById('request-stage-btn');
+      if (stageButton) stageButton.disabled = !connected || !isContentAllowed() || getState().isSpeaker;
       if (!connected) {
         leaveStageView();
         resetHostOverlayButton();
@@ -1739,6 +1750,14 @@ function setupChatUI() {
   
   const newInput = newForm.querySelector('#chat-input');
   const newSubmit = newForm.querySelector('#chat-submit');
+  const toggle = document.getElementById('chat-toggle');
+  const container = document.getElementById('chat-container');
+  toggle?.addEventListener('click', () => {
+    const compact = container.classList.toggle('chat-compact');
+    toggle.setAttribute('aria-expanded', String(!compact));
+    if (!compact && !newInput.disabled) newInput.focus();
+    else newInput.blur();
+  });
 
   newForm.addEventListener('submit', (e) => {
     e.preventDefault();

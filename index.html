@@ -19,7 +19,7 @@
     <meta name="twitter:description" content="メタバース空間でライブ体験">
     <meta name="twitter:image" content="https://raw.githubusercontent.com/kimura-jane/meta/main/ogp_meta_1200x630.jpg">
     
-    <link rel="stylesheet" href="style.css?v=ui-20261205">
+    <link rel="stylesheet" href="style.css?v=venue-ui-20261206">
 </head>
 <body>
     <!-- 3D描画エリア -->
@@ -44,6 +44,7 @@
             </div>
         </div>
 
+        <button id="request-stage-btn" type="button" disabled>登壇</button>
         <!-- 右上: スピーカーコントロール（登壇時のみ表示） -->
         <div id="speaker-controls" class="hidden">
             <button id="mic-toggle-btn" disabled>マイク接続中…</button>
@@ -51,7 +52,7 @@
         </div>
 
         <!-- 左下: チャットエリア -->
-        <div id="chat-container">
+        <div id="chat-container" class="chat-compact">
             <!-- ピン留めコメント表示エリア -->
             <div id="pinned-comment" class="hidden">
                 <div id="pinned-comment-content">
@@ -61,6 +62,7 @@
             </div>
             <!-- チャットメッセージ -->
             <div id="chat-messages"></div>
+            <button type="button" id="chat-toggle" aria-expanded="false" aria-controls="chat-form"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.6-4A8 8 0 1 1 20 11.5Z"/></svg><span>チャット</span></button>
             <!-- チャット入力フォーム（送信ボタン内包） -->
             <form id="chat-form">
                 <input type="text" id="chat-input" aria-label="チャットメッセージ" placeholder="メッセージ" autocomplete="off">
@@ -86,15 +88,14 @@
     </div>
 
     <!-- コントロールエリア（右下：ジョイスティック・ボタン） -->
-    <div id="controls-area">
-        <!-- ジョイスティック -->
-        <div id="joystick-container">
+    <!-- 左手で移動、右手でリアクション -->
+    <div id="joystick-container">
             <div id="joystick-base">
                 <div id="joystick-stick"></div>
             </div>
         </div>
-
-        <!-- アクションボタン（ジョイスティックの下に横一列） -->
+    <div id="controls-area">
+        <!-- アクションボタン -->
         <div id="action-buttons">
             <button type="button" id="otagei-btn" class="action-btn" aria-label="オタ芸" title="オタ芸"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M4 5l2 2m14-2-2 2M9 9l-5 4 3 2 3-2v7m4-11 6 4-3 2-3-2v7"/><circle cx="12" cy="8" r="2"/></svg></button>
             <button type="button" id="penlight-btn" class="action-btn" aria-label="ペンライト（長押しで色を変更）" title="ペンライト（長押しで色を変更）"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="2"/><path d="M10 14v6a2 2 0 0 0 4 0v-6M6 4 4 2m14 2 2-2"/></svg></button>
@@ -107,11 +108,10 @@
 
     <!-- 音声視聴オーバーレイ（最初は非表示、登壇者がいる時だけ表示） -->
     <div id="audio-unlock-overlay">
-        <div class="audio-unlock-content">
+        <button type="button" class="audio-unlock-content" aria-label="音声を聞く">
             <div class="audio-unlock-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6"/></svg></div>
-            <div class="audio-unlock-title">配信中</div>
-            <div class="audio-unlock-text">タップして視聴</div>
-        </div>
+            <span class="audio-unlock-title">音声を聞く</span>
+        </button>
     </div>
 
     <!-- Three.js -->
@@ -121,6 +121,6 @@
     <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     
     <!-- メインスクリプト -->
-    <script type="module" src="js/main.js?v=profile-20261206"></script>
+    <script type="module" src="js/main.js?v=venue-ui-20261206"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=safety-20261206';
+import { setHostAuthResult } from './settings.js?v=safety-ui-20261206';
 import { safetyToken } from './safety.js?v=1';
 const installationToken = safetyToken();
 const people = new Map();
@@ -957,7 +957,7 @@ function handleServerMessage(data) {
       break;
     }
 
-    case 'safetyState': { safetyState={reports:data.reports||[],bans:data.bans||[]}; safetyChanged(); break; }
+    case 'safetyState': { if (isHost) { safetyState={reports:data.reports||[],bans:data.bans||[]}; safetyChanged(); } break; }
     case 'reportAccepted': { callbacks.onSafetyNotice?.('通報を受け付けました'); break; }
     case 'error': {
       const messages={CONTENT_REJECTED:'不適切な内容は送信できません',CHAT_RATE:'少し間隔を空けて送信してください',REPORT_LIMIT:'通報できません。時間をおいて再度お試しください',BANNED:'主催者により利用が停止されています',UPDATE_REQUIRED:'新しいバージョンに更新してください'};
@@ -1510,6 +1510,8 @@ export function hostLogout() {
   isHost = false;
   hideDebugPanel();
   setHostAuthResult(false, 'ログアウトしました');
+  safetyState={reports:[],bans:[]};
+  safetyChanged();
   safeSend({ type: 'hostLogout' });
 }
 

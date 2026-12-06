@@ -16,6 +16,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v4
+      - name: Validate JavaScript and safety menu
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in js/*.js; do node --check "$file"; done
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/meta-ui-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8765/tests/safety-ui.html >/dev/null; then break; fi
+            sleep 1
+          done
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/safety-ui.html > /tmp/meta-ui-result.html
+          grep -F '<output id="result">SAFETY_UI_PASS</output>' /tmp/meta-ui-result.html
       - name: Collect public assets only
         run: |
           mkdir -p _site

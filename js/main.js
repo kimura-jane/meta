@@ -37,7 +37,7 @@ import {
   unpinComment,
   getEmojiCategories,
   isBlockedConnection, safetySnapshot, setUserBlocked, safetyAction
-} from './connection.js?v=safety-20261206';
+} from './connection.js?v=safety-ui-20261206';
 
 import {
   initSettings,
@@ -47,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=safety-20261206';
+} from './settings.js?v=safety-ui-20261206';
 
 import {
   createAvatar,
@@ -61,10 +61,12 @@ import {
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
 import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
-import { createProfileStore, getLocalProfileStorage } from './profile.js?v=safety-20261206';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=safety-ui-20261206';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
 const savedProfile = profileStore.get();
 import { allowedText } from './safety.js?v=1';
+import { createSafetyUI } from './safety-ui.js?v=1';
+const safetyUI = createSafetyUI({snapshot:safetySnapshot,host:()=>getState().isHost,send:safetyAction,block:setUserBlocked,notify:showNotification,pin:pinComment});
 
 // Three.js
 let scene, camera, renderer;
@@ -789,9 +791,9 @@ function updatePinnedCommentUI(comment) {
     container.innerHTML = `
       <div id="pinned-comment-content">
         <div id="pinned-comment-text">
-          <span style="color: #ff99cc; font-weight: bold;">📌 ${escapeHtml(comment.userName || comment.senderName || 'ゲスト')}</span>: ${escapeHtml(comment.message)}
+          <span class="pinned-author">${escapeHtml(comment.userName || comment.senderName || 'ゲスト')}</span>: ${escapeHtml(comment.message)}
         </div>
-        ${isHost ? '<button id="unpin-btn">×</button>' : ''}
+        ${isHost ? '<button id="unpin-btn" aria-label="固定を解除">×</button>' : ''}
       </div>
     `;
     
@@ -846,29 +848,7 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
   textContainer.appendChild(document.createTextNode(': ' + message));
 
   messageDiv.appendChild(textContainer);
-  if (!isMyMessage && odUserId!=='system') {
-    const btn=document.createElement('button');
-    btn.type='button'; btn.className='pin-btn'; btn.textContent='通報';
-    btn.addEventListener('click',()=>reportPerson(odUserId));
-    messageDiv.appendChild(btn);
-  }
-
-  if (isHost) {
-    const pinBtn = document.createElement('button');
-    pinBtn.className = 'pin-btn';
-    pinBtn.textContent = '固定';
-    pinBtn.setAttribute('aria-label', 'コメントを固定');
-    pinBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      try {
-        pinComment(odUserId, userName, message);
-        showNotification('コメントをピン留めしました', 'success');
-      } catch (err) {
-        debugLog(`Pin error: ${err}`, 'warn');
-      }
-    });
-    messageDiv.appendChild(pinBtn);
-  }
+  safetyUI.attachChat(messageDiv,odUserId,userName,message,isMyMessage);
 
   chatMessages.appendChild(messageDiv);
   chatMessages.scrollTop = chatMessages.scrollHeight;
@@ -879,14 +859,7 @@ function addChatMessageWithPin(userName, message, odUserId, odMsgId, isMyMessage
   }
 }
 
-function reportPerson(id) {
-  const answer=window.prompt('通報理由：1 迷惑行為／2 不適切な内容／3 スパム／4 その他','1');
-  const reason={'1':'harassment','2':'inappropriate','3':'spam','4':'other'}[answer];
-  if (!reason) return;
-  if (!safetyAction('reportUser',{targetId:id,reason})) showNotification('接続を確認してください','warn');
-}
 function refreshSafetyUI() {
-  const state=safetySnapshot();
   remoteAvatars.forEach((u,id)=>{
     const hidden=isBlockedConnection(id);
     if(u.avatar) u.avatar.visible=!hidden;
@@ -895,62 +868,15 @@ function refreshSafetyUI() {
   document.querySelectorAll('.chat-message').forEach(el=>{if(isBlockedConnection(el.dataset.odUserId)) el.remove();});
   for(let i=chatMessageHistory.length-1;i>=0;i--) if(isBlockedConnection(chatMessageHistory[i].odUserId)) chatMessageHistory.splice(i,1);
   updatePinnedCommentUI(currentPinnedComment);
-  const root=document.getElementById('safety-list'); if(!root) return;
-  root.replaceChildren();
-  const line=(label,actions)=>{
-    const row=document.createElement('div'); row.className='safety-row';
-    const span=document.createElement('span');span.textContent=label;row.append(span);
-    for(const [title,action] of actions){const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=action;row.append(b);}
-    root.append(row);
-  };
-  for(const person of state.people){
-    const id=person.safetyId;if(!id)continue;
-    const isBlocked=Object.hasOwn(state.blocked,id);
-    line(person.name,[
-      [isBlocked?'解除':'ブロック',()=>{if(!setUserBlocked(id,person.name,!isBlocked))showNotification('ブロック設定を保存できません','warn');}],
-      ['通報',()=>reportPerson(person.id)],
-      ...(isHost?[['利用停止',()=>{if(confirm(person.name+' の利用を停止しますか？'))safetyAction('banUser',{safetyId:id});}]]:[])
-    ]);
-  }
-  for(const [id,name] of Object.entries(state.blocked)) if(!state.people.some(p=>p.safetyId===id)) line(name+'（ブロック中）',[['解除',()=>setUserBlocked(id,name,false)]]);
-  if(isHost){
-    for(const r of state.reports) line('通報：'+r.name+' / '+({harassment:'迷惑行為',inappropriate:'不適切な内容',spam:'スパム',other:'その他'}[r.reason]||r.reason)+(r.message?' / 最近の発言：'+r.message:''),[
-      ['利用停止',()=>{if(confirm(r.name+' の利用を停止しますか？'))safetyAction('banUser',{safetyId:r.targetId});}],
-      ['対応済み',()=>safetyAction('resolveReport',{reportId:r.id})]]);
-    for(const [id,name] of state.bans) line('利用停止中：'+name,[['解除',()=>{if(confirm('利用停止を解除しますか？'))safetyAction('unbanUser',{safetyId:id});}]]);
-  }
-  if(!root.childNodes.length) root.textContent='参加者はいません';
+  safetyUI.render();
 }
 function refreshChatPinButtons() {
-  const chatMessages = document.getElementById('chat-messages');
-  if (!chatMessages || !isHost) return;
-
-  chatMessages.querySelectorAll('.chat-message').forEach(msgDiv => {
-    if (msgDiv.querySelector('.pin-btn')) return;
-
-    const odUserId = msgDiv.dataset.odUserId;
-    const odMsgId = msgDiv.dataset.odMsgId;
-
-    if (!odUserId || !odMsgId) return;
-
-    const msgData = chatMessageHistory.find(m => m.odUserId === odUserId && m.odMsgId === odMsgId);
-    if (!msgData) return;
-
-    const pinBtn = document.createElement('button');
-    pinBtn.className = 'pin-btn';
-    pinBtn.textContent = '固定';
-    pinBtn.setAttribute('aria-label', 'コメントを固定');
-    pinBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      try {
-        pinComment(odUserId, msgData.userName, msgData.message);
-        showNotification('コメントをピン留めしました', 'success');
-      } catch (err) {
-        debugLog(`Pin error: ${err}`, 'warn');
-      }
-    });
-    msgDiv.appendChild(pinBtn);
-  });
+  const chatMessages=document.getElementById('chat-messages');
+  if (!chatMessages) return;
+  for (const row of chatMessages.querySelectorAll('.chat-message')) {
+    const msg=chatMessageHistory.find(m=>m.odMsgId===row.dataset.odMsgId && m.odUserId===row.dataset.odUserId);
+    if(msg) safetyUI.attachChat(row,msg.odUserId,msg.userName,msg.message,msg.odUserId===getMyId());
+  }
 }
 
 // 初期化
@@ -1063,6 +989,10 @@ async function init() {
     onHostLogout: () => {
       debugLog(`[Settings] onHostLogout called`, 'info');
       hostLogout();
+      isHost=false;
+      safetyUI.close();
+      refreshSafetyUI();
+      refreshChatPinButtons();
     },
     onSetSecretMode: (enabled) => {
       debugLog(`[Settings] onSetSecretMode: ${enabled}`, 'info');
@@ -1127,7 +1057,9 @@ function setupConnection() {
       isHost = !!data?.isHost;
       isAuthed = !!data?.isAuthed;
 
-      if (secretMode && !isAuthed) purgeSensitiveClientState('onInitMin secretMode=ON');
+      if (secretMode && !isAuthed) { safetyUI.close(); purgeSensitiveClientState('onInitMin secretMode=ON'); }
+      refreshChatPinButtons();
+      safetyUI.render();
 
       upsertNameTag(getMyId(), myUserName);
 
@@ -1403,6 +1335,8 @@ function setupConnection() {
       const stageButton = document.getElementById('request-stage-btn');
       if (stageButton) stageButton.disabled = !connected || !isContentAllowed() || getState().isSpeaker;
       if (!connected) {
+        isHost=false;
+        safetyUI.close();
         leaveStageView();
         resetHostOverlayButton();
       }

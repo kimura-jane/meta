@@ -1300,3 +1300,32 @@ button:disabled { cursor: default; }
   #chat-messages { max-height: 54px; }
   #room-info { max-width: 45vw; }
 }
+
+/* Participant and moderation menus: same neutral HUD palette. */
+.safety-row { display:flex; align-items:center; gap:10px; min-height:52px; padding:3px 0; border-bottom:1px solid #414143; }
+.safety-row:last-child { border-bottom:0; }
+.safety-avatar { display:grid; place-items:center; flex:0 0 34px; height:34px; border-radius:50%; background:#363739; color:var(--ui-muted); }
+.safety-label { display:flex; flex:1; min-width:0; flex-direction:column; gap:4px; }
+.safety-name { font-size:14px; overflow-wrap:anywhere; }
+.safety-secondary { color:var(--ui-muted); font-size:12px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+.safety-empty { margin:0; padding:10px 0; color:var(--ui-muted); font-size:13px; }
+.safety-more, #settings-panel .safety-more { display:grid; place-items:center; flex:0 0 44px; width:44px; min-height:44px; padding:0; border:0; background:transparent; color:var(--ui-muted); cursor:pointer; }
+.safety-more:active { background:#ffffff12; }
+.safety-more svg { pointer-events:none; }
+.chat-message { align-items:center; }
+.chat-message .safety-more { min-height:32px; width:36px; flex-basis:36px; }
+.safety-subsection { border-top:1px solid #414143; margin:6px 0 0; }
+.safety-subsection summary { font-size:13px; min-height:44px; }
+.pinned-author { color:var(--ui-accent); font-weight:600; }
+.safety-sheet { box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(340px,calc(100vw - 32px)); max-height:calc(100% - 32px); overflow:auto; padding:0; border:1px solid var(--ui-border); border-radius:12px; background:#202123; color:var(--ui-text); font-family:inherit; overscroll-behavior:contain; }
+.safety-sheet::backdrop { background:rgba(0,0,0,.5); }
+.safety-sheet-body { padding:14px 16px 10px; }
+.safety-sheet h2 { margin:0; padding:5px 0 12px; font-size:16px; font-weight:600; line-height:1.4; overflow-wrap:anywhere; }
+.safety-sheet-detail { margin:0 0 12px; font-size:13px; color:var(--ui-muted); line-height:1.5; overflow-wrap:anywhere; }
+.safety-sheet-action,.safety-sheet-cancel { display:block; width:100%; min-height:44px; padding:10px 0; background:transparent; border:0; color:var(--ui-text); text-align:left; font-size:15px; cursor:pointer; border-top:1px solid #414143; }
+.safety-sheet-action:active,.safety-sheet-cancel:active { background:#ffffff0c; }
+.safety-danger { color:#ffb9ac; }
+.safety-sheet-cancel { margin-top:3px; text-align:center; color:var(--ui-muted); }
+@media(max-width:480px) and (orientation:portrait) {
+  .safety-sheet { inset:auto 0 0; width:100%; max-width:none; max-height:calc(100% - 24px); border-radius:12px 12px 0 0; padding-bottom:env(safe-area-inset-bottom); }
+}

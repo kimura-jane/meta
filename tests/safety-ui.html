@@ -1,0 +1,28 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><link rel="stylesheet" href="../style.css"></head>
+<body><div id="safety-list"></div><div id="safety-blocked-list"></div><div id="safety-report-list"></div><div id="safety-ban-list"></div><div id="chat"></div><output id="result">PENDING</output>
+<script type="module">
+import {createSafetyUI} from '../js/safety-ui.js';
+const state={people:[{id:'g',name:'ゲスト',safetyId:'abc'}],blocked:{},reports:[{id:'r',name:'ゲスト',reason:'spam',targetId:'abc',message:'test'}],bans:[]};
+let isHost=false, sent=[],pins=[];
+const ui=createSafetyUI({snapshot:()=>state,host:()=>isHost,send:(type,data)=>{sent.push({type,data});return true;},block:(id,name,value)=>{if(value)state.blocked[id]=name;else delete state.blocked[id];ui.render();return true;},notify:()=>{},pin:(...args)=>pins.push(args)});
+const check=(x,m)=>{if(!x)throw Error(m)};
+const click=(selector)=>document.querySelector(selector).click();
+const choose=(label)=>{const b=[...document.querySelectorAll('dialog button')].find(x=>x.textContent===label);check(b,'missing '+label);b.click();};
+try{
+ ui.render();
+ check(document.querySelectorAll('#safety-list .safety-more').length===1,'participant');
+ check(!document.querySelector('#safety-report-list').textContent,'host privacy');
+ click('#safety-list .safety-more');choose('通報');choose('スパム');choose('送信');
+ check(sent.length===1&&sent[0].type==='reportUser'&&sent[0].data.reason==='spam','report');
+ click('#safety-list .safety-more');choose('ブロック');choose('ブロック');
+ check(state.blocked.abc==='ゲスト'&&!document.querySelector('#safety-list .safety-more'),'block');
+ click('#safety-blocked-list .safety-more');choose('ブロック解除');
+ check(!state.blocked.abc&&document.querySelector('#safety-list .safety-more'),'unblock');
+ const chat=document.querySelector('#chat');ui.attachChat(chat,'g','ゲスト','hello',false);
+ check(chat.querySelectorAll('button').length===1,'chat action');
+ isHost=true;ui.render();click('#chat .safety-more');choose('コメントを固定');check(pins.length===1,'pin');
+ click('#safety-report-list .safety-more');choose('対応済みにする');check(sent.at(-1).type==='resolveReport','host moderation');
+ isHost=false;ui.render();check(!document.querySelector('#safety-report-list').textContent,'host logout');
+ document.querySelector('#result').textContent='SAFETY_UI_PASS';
+}catch(e){document.querySelector('#result').textContent='FAIL: '+e.message;console.error(e);}
+</script></body></html>

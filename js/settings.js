@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=safety-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=safety-ui-20261206';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -340,8 +340,14 @@ function createSettingsUI() {
     </details>
 
     <details class="menu-section" id="safety-section">
-      <summary>参加者・安全設定</summary>
-      <div class="menu-body"><div id="safety-list" aria-live="polite"></div></div>
+      <summary>参加者</summary>
+      <div class="menu-body">
+        <div id="safety-list"></div>
+        <details class="safety-subsection">
+          <summary>ブロック済みユーザー</summary>
+          <div id="safety-blocked-list"></div>
+        </details>
+      </div>
     </details>
     <details class="menu-section" id="host-section">
       <summary>主催者</summary>
@@ -372,6 +378,14 @@ function createSettingsUI() {
       </div>
 
       <div id="host-controls" style="display:none;">
+        <details class="safety-subsection">
+          <summary>通報管理</summary>
+          <div id="safety-report-list"></div>
+        </details>
+        <details class="safety-subsection">
+          <summary>利用停止中のユーザー</summary>
+          <div id="safety-ban-list"></div>
+        </details>
         <div style="background: rgba(226,195,154,0.10); padding:10px; border-radius:8px; margin-bottom:15px;">
           <span style="color:#e2c39a;">ログイン済み</span>
         </div>

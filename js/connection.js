@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=perf-20261206';
+import { setHostAuthResult } from './settings.js?v=stage-fix-20261206';
 
 // --------------------------------------------
 // 設定
@@ -60,6 +60,13 @@ let localAudioTrack = null;
 let remoteUsers = new Map();
 let isAgoraJoinedAsListener = false;
 let audioUnlocked = false;
+let audioStatus = 'idle';
+let audioRole = 'none';
+let audioMode = null;
+let audioRevision = 0;
+let audioTarget = '';
+let audioQueue = Promise.resolve();
+let micChanging = false;
 
 // Web Audio API用
 let audioContext = null;
@@ -108,7 +115,8 @@ let callbacks = {
   onMyIdChanged: null,
   onEmojiThrow: null,
   onPinnedComment: null,
-  onAgoraModeChange: null
+  onAgoraModeChange: null,
+  onAudioStateChange: null
 };
 
 export function setCallbacks(cbs) {
@@ -120,6 +128,8 @@ export function getState() {
     connected,
     isSpeaker,
     isMicMuted,
+    audioStatus,
+    micChanging,
     speakerCount,
     myServerConnectionId,
     speakRequests,
@@ -268,10 +278,6 @@ export function setAgoraMode(mode) {
     return true;
   }
   
-  const wasInChannel = agoraClient !== null;
-  const wasSpeaker = isSpeaker;
-  const wasListener = isAgoraJoinedAsListener;
-  
   agoraMode = mode;
   localStorage.setItem('agoraMode', mode);
   
@@ -282,16 +288,7 @@ export function setAgoraMode(mode) {
     callbacks.onAgoraModeChange(mode);
   }
   
-  if (wasInChannel) {
-    hostDebugLog('再接続中...', 'info');
-    leaveAgoraChannel().then(() => {
-      if (wasSpeaker) {
-        joinAgoraChannel();
-      } else if (wasListener) {
-        joinAgoraAsListener();
-      }
-    });
-  }
+  syncAgoraAudio();
   
   return true;
 }
@@ -458,7 +455,7 @@ function initAudioUnlockOverlay() {
     
     if (speakerCount > 0 && !isSpeaker && !isAgoraJoinedAsListener) {
       hostDebugLog('視聴者参加開始', 'info');
-      joinAgoraAsListener();
+      syncAgoraAudio();
     }
   };
   
@@ -494,6 +491,9 @@ function setupBeforeUnload() {
 // --------------------------------------------
 export function connectToPartyKit(userName) {
   clearPendingPosition();
+  connected = false;
+  resetSpeakerSession();
+  syncAgoraAudio();
   currentUserName = userName || 'ゲスト';
 
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
@@ -523,7 +523,9 @@ export function connectToPartyKit(userName) {
     return;
   }
 
+  const connection = socket;
   socket.onopen = () => {
+    if (socket !== connection) return;
     connected = true;
     reconnectAttempt = 0;
     hostDebugLog('接続成功', 'success');
@@ -537,6 +539,7 @@ export function connectToPartyKit(userName) {
   };
 
   socket.onmessage = (event) => {
+    if (socket !== connection) return;
     try {
       const data = JSON.parse(event.data);
       if (data.type !== 'position') {
@@ -549,6 +552,7 @@ export function connectToPartyKit(userName) {
   };
 
   socket.onclose = (ev) => {
+    if (socket !== connection) return;
     hostDebugLog(`切断 code=${ev.code}`, 'warn');
 
     connected = false;
@@ -562,7 +566,8 @@ export function connectToPartyKit(userName) {
     hostAuthPending = false;
 
     hideDebugPanel();
-    leaveAgoraChannel();
+    resetSpeakerSession();
+    syncAgoraAudio();
 
     setHostAuthResult(false, '接続が切れたため主催者状態を解除しました');
 
@@ -584,7 +589,8 @@ export function disconnectPartyKit() {
   }
   socket = null;
   connected = false;
-  leaveAgoraChannel();
+  resetSpeakerSession();
+  syncAgoraAudio();
   hideDebugPanel();
   if (callbacks.onConnectedChange) callbacks.onConnectedChange(false);
 }
@@ -602,6 +608,8 @@ function handleServerMessage(data) {
       isHost = !!data.isHost;
       if (data.isAuthed !== undefined) isAuthed = !!data.isAuthed;
 
+      if (!canAccessContent()) resetSpeakerSession();
+      syncAgoraAudio();
       hostDebugLog(`initMin: ID取得`, 'success');
 
       if (callbacks.onMyIdChanged && oldId !== myServerConnectionId) {
@@ -684,6 +692,8 @@ function handleServerMessage(data) {
 
     case 'authNg': {
       isAuthed = false;
+      if (!canAccessContent()) resetSpeakerSession();
+      syncAgoraAudio();
       hostDebugLog('入室認証NG', 'warn');
       if (callbacks.onAuthNg) callbacks.onAuthNg();
       break;
@@ -692,6 +702,9 @@ function handleServerMessage(data) {
     case 'secretModeChanged': {
       secretMode = !!data.value;
       if (data.isAuthed !== undefined) isAuthed = !!data.isAuthed;
+      else if (secretMode) isAuthed = isHost;
+      if (!canAccessContent()) resetSpeakerSession();
+      syncAgoraAudio();
 
       hostDebugLog(`secretMode: ${secretMode}`, 'info');
       if (callbacks.onSecretModeChanged) callbacks.onSecretModeChanged(secretMode);
@@ -841,6 +854,7 @@ function handleServerMessage(data) {
       if (!canAccessContent()) return;
       hostDebugLog('登壇承認', 'success');
 
+      if (!isSpeaker) isMicMuted = false;
       isSpeaker = true;
 
       if (!currentSpeakers.find((s) => s.userId === myServerConnectionId)) {
@@ -853,13 +867,7 @@ function handleServerMessage(data) {
 
       if (callbacks.onCurrentSpeakersUpdate) callbacks.onCurrentSpeakersUpdate(currentSpeakers);
 
-      if (isAgoraJoinedAsListener) {
-        leaveAgoraChannel().then(() => {
-          joinAgoraChannel();
-        });
-      } else {
-        joinAgoraChannel();
-      }
+      syncAgoraAudio();
 
       hideAudioUnlockOverlay();
 
@@ -905,12 +913,7 @@ function handleServerMessage(data) {
       if (callbacks.onSpeakerLeft) callbacks.onSpeakerLeft(leftUserId);
       if (callbacks.onCurrentSpeakersUpdate) callbacks.onCurrentSpeakersUpdate(currentSpeakers);
 
-      if (speakerCount === 0) {
-        hideAudioUnlockOverlay();
-        if (isAgoraJoinedAsListener) {
-          leaveAgoraChannel();
-        }
-      }
+      checkAndShowAudioOverlay();
       break;
     }
 
@@ -935,7 +938,7 @@ function handleServerMessage(data) {
     case 'kicked': {
       if (!canAccessContent()) return;
       hostDebugLog('強制降壇', 'warn');
-      stopSpeaking();
+      stopSpeaking(false);
       if (callbacks.onKicked) callbacks.onKicked();
       if (callbacks.onChat) callbacks.onChat('system', 'システム', '主催者により登壇を終了しました');
       break;
@@ -956,10 +959,12 @@ function handleServerMessage(data) {
 // 音声オーバーレイ表示チェック
 // --------------------------------------------
 function checkAndShowAudioOverlay() {
-  if (speakerCount > 0 && !isSpeaker && !audioUnlocked && !isAgoraJoinedAsListener) {
-    hostDebugLog(`オーバーレイ表示`, 'info');
+  if (connected && canAccessContent() && speakerCount > 0 && !isSpeaker && !audioUnlocked) {
     showAudioUnlockOverlay();
+  } else {
+    hideAudioUnlockOverlay();
   }
+  syncAgoraAudio();
 }
 
 // --------------------------------------------
@@ -1004,20 +1009,19 @@ function updateSpeakerList(speakers) {
     });
   }
 
-  if (speakerCount === 0 && isAgoraJoinedAsListener) {
-    leaveAgoraChannel();
-  }
+  syncAgoraAudio();
 }
 
 // --------------------------------------------
 // Agora共通イベントリスナー設定（音量80倍増幅）
 // --------------------------------------------
-function setupAgoraEventListeners() {
-  if (!agoraClient) return;
+function setupAgoraEventListeners(client) {
+  if (!client) return;
 
-  agoraClient.on('user-published', async (user, mediaType) => {
-    if (mediaType === 'audio') {
-      await agoraClient.subscribe(user, mediaType);
+  client.on('user-published', async (user, mediaType) => {
+    if (mediaType === 'audio' && agoraClient === client) {
+      try { await client.subscribe(user, mediaType); } catch (_) { return; }
+      if (agoraClient !== client) return;
       hostDebugLog(`購読: ${user.uid}`, 'success');
       
       const audioTrack = user.audioTrack;
@@ -1033,6 +1037,7 @@ function setupAgoraEventListeners() {
             await audioContext.resume();
           }
           
+          if (agoraClient !== client) return;
           const mediaStreamTrack = audioTrack.getMediaStreamTrack();
           if (mediaStreamTrack) {
             const mediaStream = new MediaStream([mediaStreamTrack]);
@@ -1068,8 +1073,9 @@ function setupAgoraEventListeners() {
               audioEl.style.display = 'none';
               document.body.appendChild(audioEl);
               
-              await audioEl.play();
               user._audioElement = audioEl;
+              await audioEl.play();
+              if (agoraClient !== client) { audioEl.pause(); audioEl.srcObject = null; audioEl.remove(); return; }
               
               hostDebugLog(`Audio要素: ${user.uid}`, 'success');
             }
@@ -1080,11 +1086,11 @@ function setupAgoraEventListeners() {
         }
       }
       
-      remoteUsers.set(user.uid, user);
+      if (agoraClient === client) remoteUsers.set(user.uid, user);
     }
   });
 
-  agoraClient.on('user-unpublished', (user, mediaType) => {
+  client.on('user-unpublished', (user, mediaType) => {
     if (mediaType === 'audio') {
       if (user._webAudioSource) {
         try { user._webAudioSource.disconnect(); } catch (_) {}
@@ -1103,11 +1109,11 @@ function setupAgoraEventListeners() {
         user._audioElement = null;
       }
       
-      remoteUsers.delete(user.uid);
+      if (agoraClient === client) remoteUsers.delete(user.uid);
     }
   });
 
-  agoraClient.on('user-left', (user) => {
+  client.on('user-left', (user) => {
     if (user._webAudioSource) {
       try { user._webAudioSource.disconnect(); } catch (_) {}
     }
@@ -1122,128 +1128,130 @@ function setupAgoraEventListeners() {
       } catch (_) {}
     }
     
-    remoteUsers.delete(user.uid);
+    if (agoraClient === client) remoteUsers.delete(user.uid);
   });
 }
 
 // --------------------------------------------
 // Agora音声通話（登壇者用）
 // --------------------------------------------
-async function joinAgoraChannel() {
-  hostDebugLog(`Agora(登壇者, ${agoraMode})`, 'info');
+// All Agora transitions share one queue. A completed old leave cannot clear a new client.
+function notifyAudioState() {
+  if (callbacks.onAudioStateChange) callbacks.onAudioStateChange(getState());
+}
 
-  try {
-    const AgoraRTC = window.AgoraRTC;
-    if (!AgoraRTC) {
-      hostDebugLog('SDK未読み込み', 'error');
-      return;
-    }
+function desiredAudioRole() {
+  if (!connected || !canAccessContent()) return 'none';
+  if (isSpeaker) return 'speaker';
+  return speakerCount > 0 && audioUnlocked ? 'listener' : 'none';
+}
 
-    agoraClient = AgoraRTC.createClient({ 
-      mode: agoraMode, 
-      codec: 'vp8' 
-    });
+function resetSpeakerSession() {
+  const wasSpeaker = isSpeaker;
+  isSpeaker = false;
+  isMicMuted = false;
+  speakerCount = 0;
+  currentSpeakers = [];
+  updateSpeakerButton();
+  updateSpeakerCountUI();
+  if (wasSpeaker && callbacks.onSpeakerLeft) callbacks.onSpeakerLeft(myServerConnectionId);
+}
 
-    setupAgoraEventListeners();
-
-    if (agoraMode === 'live') {
-      await agoraClient.setClientRole('host');
-    }
-
-    const uid = await agoraClient.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
-    hostDebugLog(`参加成功: ${uid}`, 'success');
-
-    localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
-      encoderConfig: 'high_quality_stereo',
-      ANS: false,
-      AEC: false,
-      AGC: false
-    });
-    
-    await agoraClient.publish([localAudioTrack]);
-    hostDebugLog('配信開始', 'success');
-
-    isAgoraJoinedAsListener = false;
-
-  } catch (e) {
-    hostDebugLog(`エラー: ${e?.message}`, 'error');
+async function releaseAgora() {
+  const client = agoraClient;
+  const track = localAudioTrack;
+  // Detach globals before awaiting SDK operations; stale callbacks are ignored.
+  agoraClient = null;
+  localAudioTrack = null;
+  audioRole = 'none';
+  audioMode = null;
+  isAgoraJoinedAsListener = false;
+  if (track) {
+    try { track.stop(); } catch (_) {}
+    try { track.close(); } catch (_) {}
+  }
+  remoteUsers.forEach(user => {
+    try { user._webAudioSource?.disconnect(); } catch (_) {}
+    try { user._webAudioGain?.disconnect(); } catch (_) {}
+    try { if (user._audioElement) { user._audioElement.pause(); user._audioElement.srcObject = null; user._audioElement.remove(); } } catch (_) {}
+  });
+  remoteUsers.clear();
+  if (client) {
+    try { await client.leave(); } catch (e) { hostDebugLog('退出エラー', 'warn'); }
+    try { client.removeAllListeners(); } catch (_) {}
   }
 }
 
-// --------------------------------------------
-// Agora音声受信（視聴者用）
-// --------------------------------------------
-async function joinAgoraAsListener() {
-  if (isAgoraJoinedAsListener || isSpeaker) return;
-
-  hostDebugLog(`Agora(視聴者, ${agoraMode})`, 'info');
-
-  try {
-    const AgoraRTC = window.AgoraRTC;
-    if (!AgoraRTC) {
-      hostDebugLog('SDK未読み込み', 'error');
+function syncAgoraAudio(force = false) {
+  const role = desiredAudioRole();
+  const mode = agoraMode;
+  const target = role + ':' + mode;
+  if (!force && audioTarget === target) return audioQueue;
+  audioTarget = target;
+  const revision = ++audioRevision;
+  const stillWanted = () => revision === audioRevision && desiredAudioRole() === role && agoraMode === mode;
+  if (role === 'speaker') {
+    audioStatus = 'connecting';
+    notifyAudioState();
+  } else {
+    audioStatus = 'idle';
+    notifyAudioState();
+  }
+  // Release an active microphone immediately when the user leaves the stage.
+  if (role !== 'speaker' && localAudioTrack) {
+    try { localAudioTrack.close(); } catch (_) {}
+    localAudioTrack = null;
+  }
+  audioQueue = audioQueue.catch(() => {}).then(async () => {
+    if (!stillWanted()) return;
+    if (!force && agoraClient && audioRole === role && audioMode === mode) {
+      audioStatus = role === 'speaker' ? 'ready' : 'idle';
+      notifyAudioState();
       return;
     }
-
-    agoraClient = AgoraRTC.createClient({ 
-      mode: agoraMode, 
-      codec: 'vp8' 
-    });
-
-    setupAgoraEventListeners();
-
-    if (agoraMode === 'live') {
-      await agoraClient.setClientRole('audience');
-    }
-
-    const uid = await agoraClient.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
-    hostDebugLog(`視聴者参加: ${uid}`, 'success');
-
-    isAgoraJoinedAsListener = true;
-
-  } catch (e) {
-    hostDebugLog(`エラー: ${e?.message}`, 'error');
-  }
-}
-
-// --------------------------------------------
-// Agoraチャンネル退出
-// --------------------------------------------
-async function leaveAgoraChannel() {
-  try {
-    if (localAudioTrack) {
-      localAudioTrack.stop();
-      localAudioTrack.close();
-      localAudioTrack = null;
-    }
-
-    remoteUsers.forEach((user) => {
-      if (user._webAudioSource) {
-        try { user._webAudioSource.disconnect(); } catch (_) {}
+    await releaseAgora();
+    if (!stillWanted() || role === 'none') return;
+    try {
+      const AgoraRTC = window.AgoraRTC;
+      if (!AgoraRTC) throw new Error('SDK未読み込み');
+      const client = AgoraRTC.createClient({ mode, codec: 'vp8' });
+      agoraClient = client;
+      setupAgoraEventListeners(client);
+      if (mode === 'live') await client.setClientRole(role === 'speaker' ? 'host' : 'audience');
+      if (!stillWanted()) { await releaseAgora(); return; }
+      await client.join(AGORA_APP_ID, AGORA_CHANNEL, null, null);
+      if (!stillWanted()) { await releaseAgora(); return; }
+      if (role === 'speaker') {
+        const track = await AgoraRTC.createMicrophoneAudioTrack({
+          encoderConfig: 'high_quality_stereo', ANS: false, AEC: false, AGC: false
+        });
+        localAudioTrack = track;
+        if (!stillWanted()) { await releaseAgora(); return; }
+        await client.publish([track]);
+        if (!stillWanted()) { await releaseAgora(); return; }
+        if (isMicMuted) await track.setEnabled(false);
+        if (!stillWanted()) { await releaseAgora(); return; }
       }
-      if (user._webAudioGain) {
-        try { user._webAudioGain.disconnect(); } catch (_) {}
+      audioRole = role;
+      audioMode = mode;
+      isAgoraJoinedAsListener = role === 'listener';
+      audioStatus = role === 'speaker' ? 'ready' : 'idle';
+      hostDebugLog(role === 'speaker' ? '配信開始' : '視聴者参加成功', 'success');
+      notifyAudioState();
+    } catch (e) {
+      await releaseAgora();
+      if (!stillWanted()) return;
+      hostDebugLog('音声接続エラー: ' + (e?.message || 'unknown'), 'error');
+      audioStatus = role === 'speaker' ? 'error' : 'idle';
+      if (role === 'listener') {
+        audioUnlocked = false;
+        audioTarget = '';
+        showAudioUnlockOverlay();
       }
-      if (user._audioElement) {
-        try {
-          user._audioElement.pause();
-          user._audioElement.srcObject = null;
-          user._audioElement.remove();
-        } catch (_) {}
-      }
-    });
-
-    if (agoraClient) {
-      await agoraClient.leave();
-      agoraClient = null;
+      notifyAudioState();
     }
-
-    remoteUsers.clear();
-    isAgoraJoinedAsListener = false;
-
-  } catch (e) {
-    hostDebugLog(`退出エラー`, 'error');
-  }
+  });
+  return audioQueue;
 }
 
 // --------------------------------------------
@@ -1261,7 +1269,7 @@ export function requestSpeak() {
   socket.send(JSON.stringify({ type: 'requestSpeak' }));
 }
 
-export function stopSpeaking() {
+export function stopSpeaking(notifyServer = true) {
   if (isSpeaker) {
     currentSpeakers = currentSpeakers.filter((s) => s.userId !== myServerConnectionId);
     speakerCount = Math.max(0, currentSpeakers.length);
@@ -1273,9 +1281,9 @@ export function stopSpeaking() {
   isMicMuted = false;
   updateSpeakerButton();
 
-  leaveAgoraChannel();
+  checkAndShowAudioOverlay();
 
-  if (socket && socket.readyState === WebSocket.OPEN) {
+  if (notifyServer && socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify({ type: 'stopSpeak' }));
   }
 
@@ -1301,16 +1309,38 @@ function updateSpeakerButton() {
   updateBtn(btnPanel);
 }
 
-export function toggleMic() {
-  if (!canAccessContent()) return false;
-
-  if (isSpeaker && localAudioTrack) {
-    const newEnabled = !localAudioTrack.enabled;
-    localAudioTrack.setEnabled(newEnabled);
-    isMicMuted = !newEnabled;
-    return newEnabled;
+export async function toggleMic() {
+  if (!connected || !canAccessContent() || !isSpeaker || micChanging) return false;
+  if (audioStatus === 'error') {
+    await syncAgoraAudio(true);
+    return audioStatus === 'ready' && !isMicMuted;
   }
-  return false;
+  if (audioStatus !== 'ready' || !localAudioTrack) return false;
+  const revision = audioRevision;
+  const track = localAudioTrack;
+  const newEnabled = isMicMuted;
+  micChanging = true;
+  notifyAudioState();
+  const operation = audioQueue.catch(() => {}).then(async () => {
+    if (revision !== audioRevision || !isSpeaker || localAudioTrack !== track) return false;
+    try {
+      await track.setEnabled(newEnabled);
+      if (revision !== audioRevision || !isSpeaker || localAudioTrack !== track) return false;
+      isMicMuted = !newEnabled;
+      return newEnabled;
+    } catch (_) {
+      if (revision === audioRevision && isSpeaker) {
+        audioStatus = 'error';
+        hostDebugLog('マイク切替エラー', 'error');
+      }
+      return false;
+    }
+  });
+  audioQueue = operation.finally(() => {
+    micChanging = false;
+    notifyAudioState();
+  });
+  return audioQueue;
 }
 
 // --------------------------------------------

@@ -46,7 +46,7 @@
 
         <!-- 右上: スピーカーコントロール（登壇時のみ表示） -->
         <div id="speaker-controls" class="hidden">
-            <button id="mic-toggle-btn">マイク ON</button>
+            <button id="mic-toggle-btn" disabled>マイク接続中…</button>
             <button id="leave-stage-btn">降壇する</button>
         </div>
 
@@ -121,6 +121,6 @@
     <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     
     <!-- メインスクリプト -->
-    <script type="module" src="js/main.js?v=perf-20261206"></script>
+    <script type="module" src="js/main.js?v=stage-fix-20261206"></script>
 </body>
 </html>

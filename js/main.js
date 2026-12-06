@@ -36,7 +36,7 @@ import {
   pinComment,
   unpinComment,
   getEmojiCategories
-} from './connection.js?v=perf-20261206';
+} from './connection.js?v=stage-fix-20261206';
 
 import {
   initSettings,
@@ -46,7 +46,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=perf-20261206';
+} from './settings.js?v=stage-fix-20261206';
 
 import {
   createAvatar,
@@ -102,6 +102,9 @@ function purgeSensitiveClientState(reason = '') {
 
   try {
     isOnStage = false;
+    stageMoveRevision++;
+    stageMoving = false;
+    resetRoomCamera();
     setAvatarSpotlight(myAvatar, false);
   } catch (_) {}
 
@@ -177,6 +180,14 @@ const STAGE_Y = 1.5;
 let cameraAngleX = 0;
 let cameraDistance = 6;
 let cameraHeight = 4;
+let stageMoveRevision = 0;
+let stageMoving = false;
+
+function resetRoomCamera() {
+  cameraAngleX = isOnStage ? Math.PI : 0;
+  cameraHeight = 4;
+  cameraDistance = 6;
+}
 
 // ジョイスティック
 let joystickActive = false;
@@ -972,9 +983,7 @@ async function init() {
       showNotification('アナウンスを送信しました', 'success');
     },
     onResetCamera: () => {
-      cameraAngleX = 0;
-      cameraHeight = 4;
-      cameraDistance = 6;
+      resetRoomCamera();
       showNotification('カメラをリセットしました', 'info');
     },
     onHostLogin: (pass) => {
@@ -1240,11 +1249,14 @@ function setupConnection() {
       updatePinnedCommentUI(comment);
     },
 
+    onAudioStateChange: () => updateMicrophoneUI(),
+
     onSpeakApproved: () => {
       if (!isContentAllowed()) return;
 
       debugLog('[Callback] Speak approved!');
       isOnStage = true;
+      resetRoomCamera();
       if (isOtageiActive) {
         isOtageiActive = false;
         stopOtageiAnimation();
@@ -1264,6 +1276,7 @@ function setupConnection() {
     },
 
     onSpeakerLeft: (odUserId) => {
+      if (odUserId && odUserId === getMyId()) leaveStageView();
       if (!isContentAllowed()) return;
 
       debugLog(`[Callback] Speaker left: ${odUserId}`);
@@ -1290,9 +1303,7 @@ function setupConnection() {
       if (!isContentAllowed()) return;
 
       debugLog('[Callback] Kicked from stage');
-      isOnStage = false;
-      moveToAudience();
-      showSpeakerControls(false);
+      leaveStageView();
       showNotification('主催者により降壇しました', 'warn');
     },
 
@@ -1314,6 +1325,7 @@ function setupConnection() {
     onConnectedChange: (connected) => {
       debugLog(`[Callback] Connection changed: ${connected}`, connected ? 'success' : 'warn');
       if (!connected) {
+        leaveStageView();
         resetHostOverlayButton();
       }
     },
@@ -1616,7 +1628,17 @@ function moveToAudience() {
 }
 
 // スムーズ移動アニメーション
+function leaveStageView() {
+  if (!isOnStage) return;
+  isOnStage = false;
+  resetRoomCamera();
+  moveToAudience();
+  showSpeakerControls(false);
+}
+
 function animateMove(avatar, targetX, targetY, targetZ, onComplete) {
+  const revision = ++stageMoveRevision;
+  stageMoving = true;
   const startX = avatar.position.x;
   const startY = avatar.position.y;
   const startZ = avatar.position.z;
@@ -1624,6 +1646,7 @@ function animateMove(avatar, targetX, targetY, targetZ, onComplete) {
   const startTime = Date.now();
 
   function update() {
+    if (revision !== stageMoveRevision) return;
     const elapsed = Date.now() - startTime;
     const progress = Math.min(elapsed / duration, 1);
     const eased = 1 - Math.pow(1 - progress, 3);
@@ -1635,6 +1658,7 @@ function animateMove(avatar, targetX, targetY, targetZ, onComplete) {
     if (progress < 1) {
       requestAnimationFrame(update);
     } else {
+      stageMoving = false;
       if (onComplete) onComplete();
     }
   }
@@ -1645,7 +1669,7 @@ function animateMove(avatar, targetX, targetY, targetZ, onComplete) {
 function processJoystickMovement(delta = 1 / 60) {
   if (!isContentAllowed()) return;
 
-  if (!joystickActive || (joystickX === 0 && joystickY === 0)) return;
+  if (stageMoving || !joystickActive || (joystickX === 0 && joystickY === 0)) return;
 
   const speed = 9 * delta;
 
@@ -2000,21 +2024,14 @@ function setupSpeakerControls() {
       return;
     }
 
-    toggleMic();
-    const state = getState();
-    micBtn.textContent = state.isMicMuted ? 'マイク OFF' : 'マイク ON';
-    micBtn.style.background = state.isMicMuted
-      ? 'linear-gradient(135deg, #f44336, #ff5722)'
-      : 'linear-gradient(135deg, #4CAF50, #8BC34A)';
+    void toggleMic();
   });
 
   leaveBtn.addEventListener('click', () => {
     if (!isContentAllowed()) return;
 
     stopSpeaking();
-    isOnStage = false;
-    moveToAudience();
-    showSpeakerControls(false);
+    leaveStageView();
     showNotification('降壇しました', 'info');
   });
 
@@ -2022,17 +2039,24 @@ function setupSpeakerControls() {
 }
 
 // スピーカーコントロール表示/非表示
+function updateMicrophoneUI() {
+  const micBtn = document.getElementById('mic-toggle-btn');
+  if (!micBtn) return;
+  const state = getState();
+  const ready = state.audioStatus === 'ready';
+  micBtn.disabled = !state.isSpeaker || state.micChanging || state.audioStatus === 'connecting' || state.audioStatus === 'idle';
+  micBtn.textContent = state.audioStatus === 'error' ? 'マイク再接続' :
+    state.audioStatus === 'connecting' ? 'マイク接続中…' :
+    state.micChanging ? '切替中…' :
+    ready && !state.isMicMuted ? 'マイク ON' : 'マイク OFF';
+  micBtn.classList.toggle('muted', !ready || state.isMicMuted);
+  micBtn.style.background = '';
+}
+
 function showSpeakerControls(show) {
   const controls = document.getElementById('speaker-controls');
   if (controls) controls.classList.toggle('hidden', !show);
-
-  if (show) {
-    const micBtn = document.getElementById('mic-toggle-btn');
-    if (micBtn) {
-      micBtn.textContent = 'マイク ON';
-      micBtn.style.background = 'linear-gradient(135deg, #4CAF50, #8BC34A)';
-    }
-  }
+  updateMicrophoneUI();
 }
 
 // ウィンドウリサイズ
@@ -2060,12 +2084,15 @@ function animate(now = performance.now()) {
   remoteAvatars.forEach(({ avatar }) => updateAvatarMotion(avatar, delta));
 
   if (myAvatar) {
-    const camX = myAvatar.position.x + Math.sin(cameraAngleX) * cameraDistance;
-    const camY = myAvatar.position.y + cameraHeight;
-    const camZ = myAvatar.position.z + Math.cos(cameraAngleX) * cameraDistance;
-
-    camera.position.set(camX, camY, camZ);
-    camera.lookAt(myAvatar.position.x, myAvatar.position.y + 1, myAvatar.position.z);
+    const pos = myAvatar.position;
+    const distance = isOnStage ? 2.5 : cameraDistance;
+    const camX = pos.x + Math.sin(cameraAngleX) * distance;
+    const camY = pos.y + cameraHeight;
+    const camZ = pos.z + Math.cos(cameraAngleX) * distance;
+    // The LED screen is at z=-9: keep the stage camera in front of it.
+    camera.position.set(camX, camY, isOnStage ? Math.max(-8.3, camZ) : camZ);
+    const focus = isOnStage ? 4 : 0;
+    camera.lookAt(pos.x - Math.sin(cameraAngleX) * focus, pos.y + 1, pos.z - Math.cos(cameraAngleX) * focus);
   }
 
   if (isPenlightActive && myPenlight && myPenlight.visible) {

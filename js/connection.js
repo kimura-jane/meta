@@ -8,7 +8,7 @@ import {
   removeSpeakerIndicator
 } from './utils.js?v=cf-migration-20261206';
 
-import { setHostAuthResult } from './settings.js?v=safety-ui-20261206';
+import { setHostAuthResult } from './settings.js?v=venue-polish-20261207';
 import { safetyToken } from './safety.js?v=1';
 const installationToken = safetyToken();
 const people = new Map();
@@ -1444,8 +1444,8 @@ export function sendReaction(reaction, color) {
 }
 
 export function sendChat(message) {
-  if (!canAccessContent()) return;
-  safeSend({
+  if (!canAccessContent()) return false;
+  return safeSend({
     type: 'chat',
     name: currentUserName,
     message: message,

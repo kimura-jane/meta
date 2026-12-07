@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=safety-ui-20261206';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=venue-polish-20261207';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
 
 const STAGE_BACKGROUNDS = [
@@ -252,6 +252,8 @@ function createSettingsUI() {
 
   const panel = document.createElement('div');
   panel.id = 'settings-panel';
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-labelledby','settings-heading');
   panel.style.cssText = `
     position: fixed;
     top: 0;
@@ -267,8 +269,8 @@ function createSettingsUI() {
   `;
 
   panel.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-      <h2 style="margin:0; font-size:18px;">設定</h2>
+    <div class="settings-heading">
+      <h2 id="settings-heading">設定</h2>
       <button id="close-settings" aria-label="設定を閉じる" style="background:none; border:none; color:white; font-size:24px; cursor:pointer;">×</button>
     </div>
 
@@ -386,9 +388,7 @@ function createSettingsUI() {
           <summary>利用停止中のユーザー</summary>
           <div id="safety-ban-list"></div>
         </details>
-        <div style="background: rgba(226,195,154,0.10); padding:10px; border-radius:8px; margin-bottom:15px;">
-          <span style="color:#e2c39a;">ログイン済み</span>
-        </div>
+        <p class="host-login-state">主催者としてログイン中</p>
 
         <!-- 音声モード -->
         <div style="margin-bottom: 15px; padding:12px; background:transparent; border:1px solid #515154; border-radius:8px;">
@@ -575,37 +575,53 @@ function createSettingsUI() {
   });
 
   // --- 開閉
-  const nameTagLayer = document.getElementById('name-tag-layer');
-
-  settingsBtn.onclick = () => {
+  const peopleBtn=document.getElementById('room-stats');
+  const closeBtn=document.getElementById('close-settings');
+  let opener=settingsBtn;
+  function openPanel(participants=false) {
+    opener=participants && peopleBtn ? peopleBtn : settingsBtn;
+    document.activeElement?.blur?.();
     if (callbacks.onPanelChange) callbacks.onPanelChange(true);
-    overlay.style.display = 'block';
+    overlay.style.display='block';
     panel.classList.remove('hidden');
-    panel.style.right = '0';
-    settingsBtn.setAttribute('aria-expanded', 'true');
-    if (nameTagLayer) nameTagLayer.style.display = 'none';
+    panel.style.right='0';
+    settingsBtn.setAttribute('aria-expanded','true');
+    peopleBtn?.setAttribute('aria-expanded','true');
+    const layer=document.getElementById('name-tag-layer');
+    if(layer) layer.style.display='none';
     updateAgoraModeUI();
     updateDebugToggleUI();
-    if (document.getElementById('avatar-section').open && !avatarChoicesReady) drawAvatarChoices();
-  };
-
-  overlay.onclick = () => {
-    if (callbacks.onPanelChange) callbacks.onPanelChange(false);
-    overlay.style.display = 'none';
+    if(participants) {
+      const section=document.getElementById('safety-section');
+      section.open=true;
+      section.scrollIntoView({block:'start'});
+    } else {
+      panel.scrollTop=0;
+    }
+    if(document.getElementById('avatar-section').open && !avatarChoicesReady) drawAvatarChoices();
+    closeBtn.focus({preventScroll:true});
+  }
+  function closePanel() {
+    if(panel.classList.contains('hidden')) return;
+    if(callbacks.onPanelChange) callbacks.onPanelChange(false);
+    overlay.style.display='none';
     panel.classList.add('hidden');
-    panel.style.right = '-350px';
-    settingsBtn.setAttribute('aria-expanded', 'false');
-    if (nameTagLayer) nameTagLayer.style.display = 'block';
-  };
-
-  document.getElementById('close-settings').onclick = () => {
-    if (callbacks.onPanelChange) callbacks.onPanelChange(false);
-    overlay.style.display = 'none';
-    panel.classList.add('hidden');
-    panel.style.right = '-350px';
-    settingsBtn.setAttribute('aria-expanded', 'false');
-    if (nameTagLayer) nameTagLayer.style.display = 'block';
-  };
+    panel.style.right='-350px';
+    settingsBtn.setAttribute('aria-expanded','false');
+    peopleBtn?.setAttribute('aria-expanded','false');
+    const layer=document.getElementById('name-tag-layer');
+    if(layer) layer.style.display='block';
+    opener?.focus({preventScroll:true});
+  }
+  settingsBtn.onclick=()=>openPanel();
+  peopleBtn?.addEventListener('click',()=>openPanel(true));
+  overlay.onclick=closePanel;
+  closeBtn.onclick=closePanel;
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !document.querySelector('dialog[open]') && !panel.classList.contains('hidden')) {
+      e.preventDefault(); closePanel();
+    }
+  });
 
   // --- 一般UI
 
@@ -615,7 +631,7 @@ function createSettingsUI() {
       if (callbacks.validateName && !callbacks.validateName(newName)) { showNotification('不適切な名前は使用できません','warn'); return; }
       currentSettings.userName = newName;
       if (callbacks.onNameChange) callbacks.onNameChange(newName);
-      showNotification('名前を保存しました', 'success');
+      if (!callbacks.onNameChange) showNotification('名前を保存しました', 'success');
     }
   };
 

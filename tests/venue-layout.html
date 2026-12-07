@@ -1,0 +1,31 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Venue layout test</title></head><body><output id="result">PENDING</output><script type="module">
+const result=document.querySelector('#result');
+try {
+ const html=await (await fetch('../index.html')).text();
+ const parsed=new DOMParser().parseFromString(html,'text/html');
+ parsed.querySelectorAll('script').forEach(s=>s.remove());
+ const style=document.createElement('link');style.rel='stylesheet';style.href='../style.css';document.head.append(style);
+ await new Promise((resolve,reject)=>{style.onload=resolve;style.onerror=reject;});
+ for(const node of [...parsed.body.children]) document.body.append(document.importNode(node,true));
+ const check=(x,m)=>{if(!x)throw Error(m);};
+ const $=id=>document.getElementById(id);
+ const bounds=id=>$(id).getBoundingClientRect();
+ const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ const inView=r=>r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;
+ const settings=document.createElement('button');settings.id='settings-btn';document.body.append(settings);
+ for(const id of ['room-info','room-stats','request-stage-btn','settings-btn','joystick-container','action-buttons','chat-toggle','penlight-color-btn'])check(inView(bounds(id)),id+' outside viewport');
+ check(bounds('room-stats').height>0,'participants hidden');
+ check(!intersects(bounds('room-info'),bounds('request-stage-btn')),'room/stage overlap');
+ check(!intersects(bounds('joystick-container'),bounds('action-buttons')),'movement/reaction overlap');
+ check(!intersects(bounds('chat-toggle'),bounds('joystick-container')),'chat/movement overlap');
+ check(bounds('penlight-color-btn').width>=44,'color touch target');
+ $('chat-container').classList.remove('chat-compact');
+ check(inView(bounds('chat-form')),'chat outside');
+ check(!intersects(bounds('chat-form'),bounds('joystick-container')),'chat form overlaps movement');
+ $('chat-container').classList.add('chat-compact');
+ $('emoji-panel').classList.remove('hidden');
+ check(inView(bounds('emoji-panel')),'emoji picker outside');
+ check(!intersects(bounds('emoji-panel'),bounds('action-buttons')),'emoji overlaps actions');
+ result.textContent='VENUE_LAYOUT_PASS';
+} catch(e){result.textContent='FAIL: '+e.message;console.error(e);}
+</script></body></html>

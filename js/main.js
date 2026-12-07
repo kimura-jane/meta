@@ -37,7 +37,7 @@ import {
   unpinComment,
   getEmojiCategories,
   isBlockedConnection, safetySnapshot, setUserBlocked, safetyAction
-} from './connection.js?v=safety-ui-20261206';
+} from './connection.js?v=venue-polish-20261207';
 
 import {
   initSettings,
@@ -47,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=safety-ui-20261206';
+} from './settings.js?v=venue-polish-20261207';
 
 import {
   createAvatar,
@@ -61,7 +61,7 @@ import {
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
 import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
-import { createProfileStore, getLocalProfileStorage } from './profile.js?v=safety-ui-20261206';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=venue-polish-20261207';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
 const savedProfile = profileStore.get();
 import { allowedText } from './safety.js?v=1';
@@ -516,6 +516,8 @@ function enableContentUI(enable) {
   const emojiPanel = document.getElementById('emoji-panel');
 
   if (chatInput) chatInput.disabled = !enable;
+  const chatSubmit=document.getElementById('chat-submit');
+  if(chatSubmit)chatSubmit.disabled=!enable||!getState().connected||!chatInput?.value.trim();
   if (chatForm) chatForm.style.pointerEvents = enable ? 'auto' : 'none';
   if (actionBar) actionBar.style.pointerEvents = enable ? 'auto' : 'none';
   if (joystick) joystick.style.pointerEvents = enable ? 'auto' : 'none';
@@ -656,7 +658,9 @@ function setupEmojiUI() {
     const category = EMOJI_CATEGORIES[categoryKey];
     const tab = document.createElement('button');
     tab.className = `emoji-tab ${categoryKey === currentEmojiCategory ? 'active' : ''}`;
-    tab.textContent = category.emojis[0];
+    tab.type = 'button';
+    tab.textContent = category.name;
+    tab.setAttribute('aria-pressed',String(categoryKey===currentEmojiCategory));
     tab.dataset.category = categoryKey;
     tab.title = category.name;
     tab.addEventListener('click', (e) => {
@@ -665,6 +669,7 @@ function setupEmojiUI() {
       updateEmojiGrid();
       tabContainer.querySelectorAll('.emoji-tab').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.category === categoryKey);
+        btn.setAttribute('aria-pressed',String(btn.dataset.category===categoryKey));
       });
     });
     tabContainer.appendChild(tab);
@@ -711,6 +716,7 @@ function updateEmojiGrid() {
   emojis.forEach(emoji => {
     const item = document.createElement('button');
     item.className = 'emoji-item';
+    item.type = 'button';
     item.textContent = emoji;
     item.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -722,6 +728,7 @@ function updateEmojiGrid() {
 
 function toggleEmojiPanel() {
   emojiPanelVisible = !emojiPanelVisible;
+  document.getElementById('emoji-btn')?.setAttribute('aria-expanded',String(emojiPanelVisible));
   const panel = document.getElementById('emoji-panel');
   if (panel) {
     panel.classList.toggle('hidden', !emojiPanelVisible);
@@ -729,12 +736,13 @@ function toggleEmojiPanel() {
   
   if (emojiPanelVisible) {
     const penlightColors = document.getElementById('penlight-colors');
-    if (penlightColors) penlightColors.classList.add('hidden');
+    setPenlightPicker(false);
   }
 }
 
 function hideEmojiPanel() {
   emojiPanelVisible = false;
+  document.getElementById('emoji-btn')?.setAttribute('aria-expanded','false');
   const panel = document.getElementById('emoji-panel');
   if (panel) {
     panel.classList.add('hidden');
@@ -916,7 +924,7 @@ async function init() {
   debugLog('Penlight created and added to scene', 'success');
 
   initSettings(myUserName, {
-    onPanelChange: (open) => { settingsOpen = open; lastSceneRender = -Infinity; if(open){refreshSafetyUI();if(isHost)safetyAction('safetyList');} },
+    onPanelChange: (open) => { settingsOpen = open; lastSceneRender = -Infinity; if(open){hideEmojiPanel();setPenlightPicker(false);refreshSafetyUI();if(isHost)safetyAction('safetyList');} },
     validateName: name => allowedText(name,60),
     onNameChange: (newName) => {
       const oldName = myUserName;
@@ -926,7 +934,7 @@ async function init() {
       sendNameChange(newName);
       upsertNameTag(getMyId(), newName);
       debugLog(`[Settings] 名前変更: ${oldName} -> ${newName}`, 'info');
-      showNotification(`名前を「${newName}」に変更しました`, 'success');
+      showNotification('名前を保存しました', 'success');
     },
     onAvatarChange: (id, mode) => {
       const imageUrl = avatarUrl(id, mode);
@@ -1334,6 +1342,9 @@ function setupConnection() {
       debugLog(`[Callback] Connection changed: ${connected}`, connected ? 'success' : 'warn');
       const stageButton = document.getElementById('request-stage-btn');
       if (stageButton) stageButton.disabled = !connected || !isContentAllowed() || getState().isSpeaker;
+      const chatInput=document.getElementById('chat-input');
+      const chatSubmit=document.getElementById('chat-submit');
+      if(chatSubmit)chatSubmit.disabled=!connected||!chatInput?.value.trim()||chatInput.disabled;
       if (!connected) {
         isHost=false;
         safetyUI.close();
@@ -1726,43 +1737,39 @@ function updateSpeakerCount(count) {
 
 // チャットUIセットアップ
 function setupChatUI() {
-  const form = document.getElementById('chat-form');
-  const input = document.getElementById('chat-input');
-
-  if (!form || !input) {
-    debugLog('Chat elements not found', 'error');
-    return;
+  const form=document.getElementById('chat-form');
+  const input=document.getElementById('chat-input');
+  const submit=document.getElementById('chat-submit');
+  const toggle=document.getElementById('chat-toggle');
+  const container=document.getElementById('chat-container');
+  if(!form||!input||!submit||!toggle||!container) return;
+  const messages=document.getElementById('chat-messages');
+  const update=()=>{submit.disabled=!input.value.trim()||input.disabled||!getState().connected;};
+  const viewport=window.visualViewport;
+  function updateKeyboard() {
+    const inset=viewport?Math.max(0,window.innerHeight-viewport.height-viewport.offsetTop):0;
+    const typing=document.activeElement===input && inset>80;
+    document.documentElement.style.setProperty('--keyboard-inset',typing?inset+'px':'0px');
+    document.body.classList.toggle('chat-keyboard',typing);
   }
-
-  const newForm = form.cloneNode(true);
-  form.parentNode.replaceChild(newForm, form);
-  
-  const newInput = newForm.querySelector('#chat-input');
-  const newSubmit = newForm.querySelector('#chat-submit');
-  const toggle = document.getElementById('chat-toggle');
-  const container = document.getElementById('chat-container');
-  toggle?.addEventListener('click', () => {
-    const compact = container.classList.toggle('chat-compact');
-    toggle.setAttribute('aria-expanded', String(!compact));
-    if (!compact && !newInput.disabled) newInput.focus();
-    else newInput.blur();
+  toggle.addEventListener('click',()=>{
+    const compact=container.classList.toggle('chat-compact');
+    toggle.setAttribute('aria-expanded',String(!compact));
+    if(!compact && !input.disabled) {hideEmojiPanel();setPenlightPicker(false);input.focus(); if(messages)messages.scrollTop=messages.scrollHeight;}
+    else input.blur();
+    updateKeyboard();
   });
-
-  newForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    submitChat(newInput);
+  input.addEventListener('input',update);
+  input.addEventListener('focus',updateKeyboard);
+  input.addEventListener('blur',updateKeyboard);
+  viewport?.addEventListener('resize',updateKeyboard);
+  viewport?.addEventListener('scroll',updateKeyboard);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(!submit.disabled) submitChat(input);
+    update();
   });
-
-  if (newSubmit) {
-    newSubmit.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      submitChat(newInput);
-    });
-  }
-
-  debugLog('Chat UI setup complete', 'success');
+  update();
 }
 
 // チャット送信処理
@@ -1776,11 +1783,17 @@ function submitChat(input) {
   if (!message) return;
   if (!allowedText(message,2000)) { showNotification('不適切な内容は送信できません','warn'); return; }
 
-  sendChat(message);
+  if (!sendChat(message)) { showNotification('未接続です。再接続後に送信してください','warn'); return; }
   input.value = '';
 }
 
 // アクションボタンセットアップ
+function setPenlightPicker(open) {
+  const panel=document.getElementById('penlight-colors');
+  panel?.classList.toggle('hidden',!open);
+  document.getElementById('penlight-color-btn')?.setAttribute('aria-expanded',String(open));
+  if(open) hideEmojiPanel();
+}
 function setupActionButtons() {
   const penlightBtn = document.getElementById('penlight-btn');
   const otageiBtn = document.getElementById('otagei-btn');
@@ -1792,6 +1805,10 @@ function setupActionButtons() {
   }
 
   debugLog('Action buttons setup started', 'info');
+  const colorBtn=document.getElementById('penlight-color-btn');
+  colorBtn?.style.setProperty('--light-color',penlightColor);
+  colorBtn?.addEventListener('click',e=>{e.stopPropagation();if(isContentAllowed())setPenlightPicker(penlightColors.classList.contains('hidden'));});
+  document.addEventListener('click',e=>{if(!penlightColors.contains(e.target)&&!colorBtn?.contains(e.target)&&!penlightBtn.contains(e.target))setPenlightPicker(false);});
 
   function togglePenlight() {
     if (!isContentAllowed()) return;
@@ -1801,12 +1818,12 @@ function setupActionButtons() {
     isPenlightActive = !isPenlightActive;
     myPenlight.visible = isPenlightActive;
     penlightBtn.classList.toggle('active', isPenlightActive);
+    penlightBtn.setAttribute('aria-pressed',String(isPenlightActive));
 
     debugLog(`Penlight active: ${isPenlightActive}, visible: ${myPenlight.visible}`, 'info');
 
     if (isPenlightActive) {
-      penlightBtn.style.background = penlightColor;
-      penlightBtn.style.boxShadow = `0 0 15px ${penlightColor}`;
+      penlightBtn.style.setProperty('--light-color',penlightColor);
       updatePenlightPosition();
       sendReaction('penlight', penlightColor);
       debugLog(`Penlight position: ${myPenlight.position.x.toFixed(2)}, ${myPenlight.position.y.toFixed(2)}, ${myPenlight.position.z.toFixed(2)}`, 'info');
@@ -1842,8 +1859,7 @@ function setupActionButtons() {
       penlightLongPressTimer = setTimeout(() => {
         longPressTriggered = true;
         if (penlightColors) {
-          penlightColors.classList.remove('hidden');
-          hideEmojiPanel();
+          setPenlightPicker(true);
         }
         debugLog('Penlight color panel opened (touch)', 'info');
       }, 500);
@@ -1877,8 +1893,7 @@ function setupActionButtons() {
       penlightLongPressTimer = setTimeout(() => {
         longPressTriggered = true;
         if (penlightColors) {
-          penlightColors.classList.remove('hidden');
-          hideEmojiPanel();
+          setPenlightPicker(true);
         }
         debugLog('Penlight color panel opened (mouse)', 'info');
       }, 500);
@@ -1911,23 +1926,22 @@ function setupActionButtons() {
         if (!isContentAllowed()) return;
 
         penlightColor = btn.dataset.color;
+        colorBtn?.style.setProperty('--light-color',penlightColor);
         document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
 
         updatePenlightColor();
 
         if (isPenlightActive) {
-          penlightBtn.style.background = penlightColor;
-          penlightBtn.style.boxShadow = `0 0 15px ${penlightColor}`;
+          penlightBtn.style.setProperty('--light-color',penlightColor);
           sendReaction('penlight', penlightColor);
         }
 
-        penlightColors.classList.add('hidden');
+        setPenlightPicker(false);
         debugLog(`Penlight color changed to ${penlightColor}`, 'info');
       }
 
-      if (isTouchDevice) btn.addEventListener('touchend', selectColor);
-      else btn.addEventListener('click', selectColor);
+      btn.addEventListener('click',selectColor);
     });
   }
 
@@ -1945,6 +1959,7 @@ function setupActionButtons() {
 
     isOtageiActive = !isOtageiActive;
     otageiBtn.classList.toggle('active', isOtageiActive);
+    otageiBtn.setAttribute('aria-pressed',String(isOtageiActive));
 
     if (isOtageiActive) {
       startOtageiAnimation();
@@ -1969,6 +1984,9 @@ function setupActionButtons() {
     });
   }
 
+  // Keyboard and assistive-technology activation, without duplicating touch events.
+  penlightBtn.addEventListener('click',e=>{if(e.detail===0)safeTogglePenlight();});
+  if(isTouchDevice)otageiBtn.addEventListener('click',e=>{if(e.detail===0)safeToggleOtagei();});
   debugLog('Action buttons setup complete', 'success');
 }
 

@@ -30,10 +30,11 @@ class TestTestFlight(unittest.TestCase):
             self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.tateana.app", f.read_text())
             self.assertNotIn("com.example.jomonmeta.preflight", f.read_text())
             self.assertIn("DEVELOPMENT_TEAM: T123456789", f.read_text())
+            self.assertIn('MARKETING_VERSION: "1.0.0"', f.read_text())
 
     def test_real_ipa_metadata_checks_with_fixture(self):
         info = {"CFBundleDisplayName": "竪穴式生住居",
-                "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja"], "CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "1",
+                "CFBundleDevelopmentRegion": "ja", "CFBundleLocalizations": ["ja"], "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1",
                 "CFBundleIdentifier": ENV["APP_BUNDLE_ID"], "DTSDKName": "iphoneos27.2",
                 "MinimumOSVersion": "15.0", "MetaRoomURL": ENV["META_ROOM_URL"],
                 "MetaSupportURL": ENV["META_SUPPORT_URL"], "MetaPrivacyURL": ENV["META_PRIVACY_URL"]}
@@ -48,6 +49,9 @@ class TestTestFlight(unittest.TestCase):
                             z.writestr(prefix + artifact, b"fixture")
             write(info)
             verify_ipa(p, ENV)
+            write(info | {"CFBundleShortVersionString": "0.1.0"})
+            with self.assertRaisesRegex(ValueError, "CFBundleShortVersionString"):
+                verify_ipa(p, ENV)
             write(info | {"CFBundleVersion": "2"})
             with self.assertRaisesRegex(ValueError, "CFBundleVersion"):
                 verify_ipa(p, ENV)

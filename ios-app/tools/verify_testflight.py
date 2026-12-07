@@ -52,6 +52,7 @@ def verify_ipa(path, values):
             "CFBundleDevelopmentRegion": "ja",
             "CFBundleLocalizations": ["ja"],
             "CFBundleIdentifier": values["APP_BUNDLE_ID"],
+            "CFBundleShortVersionString": "1.0.0",
             "CFBundleVersion": values["META_BUILD_NUMBER"],
             "MetaRoomURL": values["META_ROOM_URL"],
             "MetaPrivacyURL": values["META_PRIVACY_URL"],

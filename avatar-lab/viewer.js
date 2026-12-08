@@ -17,16 +17,16 @@ const modular=new Set(['Outfit_original','Skin_original','Outfit_formal','Skin_f
 let revision=0,model=null,mixer=null,actions={},action=null,motion='Idle',zoom=false;
 function dispose(obj){const gs=new Set(),ms=new Set(),ts=new Set();obj.traverse(o=>{if(!o.isMesh)return;gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v);}o.skeleton?.dispose();});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());}
 function play(){const next=actions[motion.toLowerCase()]||actions.idle;if(!next||next===action)return;next.reset().fadeIn(.22).play();action?.fadeOut(.22);action=next;}
-function frameCamera(){const aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.aspect=aspect;camera.updateProjectionMatrix();const fit=Math.max(1,1/aspect);camera.position.set(0,zoom?1.58:1.06,zoom?1.0:3.25*fit);camera.lookAt(0,zoom?1.56:.91,0);}
+function frameCamera(){const aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.aspect=aspect;camera.updateProjectionMatrix();const fit=Math.max(1,.68/aspect);camera.position.set(0,zoom?1.58:1.06,zoom?1.0:3.25*fit);camera.lookAt(0,zoom?1.56:.91,0);}
 new ResizeObserver(()=>{renderer.setSize(host.clientWidth,host.clientHeight,false);frameCamera();}).observe(host);
 async function load(id){
-  const current=++revision;status.textContent='3Dモデル読み込み中';
+  const current=++revision;status.textContent='3Dモデル読み込み中';status.dataset.ready='false';
   try{
     const gltf=await loader.loadAsync(sources[id]);
     if(current!==revision){dispose(gltf.scene);return;}
     if(model){mixer.stopAllAction();turntable.remove(model);dispose(model);}
     const group=new T.Group();group.add(gltf.scene);
-    gltf.scene.traverse(o=>{const n=o.name.replace(/\.\d+$/,'');if(modular.has(n))o.visible=n==='Outfit_original'||n==='Skin_original';});
+    gltf.scene.traverse(o=>{if(!o.isMesh)return;const n=(o.name&&!/^mesh_\d|_\d+$/.test(o.name)?o.name:o.parent?.name??o.name).replace(/\.\d+$/,'');if(modular.has(n))o.visible=n==='Outfit_original'||n==='Skin_original';});
     // Bounds exclude alternate hidden outfits.
     const box=new T.Box3();gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverseVisible(o=>{if(o.isMesh){if(o.isSkinnedMesh)o.computeBoundingBox();else o.geometry.computeBoundingBox();box.union((o.isSkinnedMesh?o.boundingBox:o.geometry.boundingBox).clone().applyMatrix4(o.matrixWorld));}});
@@ -50,4 +50,6 @@ document.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>{document.que
 document.querySelectorAll('[data-motion]').forEach(b=>b.onclick=()=>{motion=b.dataset.motion;document.querySelectorAll('[data-motion]').forEach(a=>a.setAttribute('aria-pressed',String(a===b)));play();});
 document.querySelector('#zoom').onclick=e=>{zoom=!zoom;e.currentTarget.setAttribute('aria-pressed',String(zoom));frameCamera();};
 const clock=new T.Clock();renderer.setAnimationLoop(()=>{mixer?.update(Math.min(clock.getDelta(),.05));renderer.render(scene,camera);});
-load('ethan');
+const initial=new URLSearchParams(location.search).get('model')==='mei'?'mei':'ethan';
+document.querySelectorAll('[data-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===initial)));
+load(initial);

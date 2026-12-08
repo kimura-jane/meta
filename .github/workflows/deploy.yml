@@ -42,18 +42,33 @@ jobs:
             grep -F '<output id="result">VENUE_LAYOUT_PASS</output>' /tmp/meta-layout-result.html || { grep -o '<output id="result">[^<]*</output>' /tmp/meta-layout-result.html; exit 1; }
           done
       - name: Prepare isolated GLB quality preview
+        id: lab
+        continue-on-error: true
         run: |
           python3 avatar-lab/fetch-models.py
           mkdir -p avatar-lab/vendor
           cp -R node_modules/three/build node_modules/three/examples avatar-lab/vendor/
           cp node_modules/three/LICENSE avatar-lab/vendor/
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/avatar-lab-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:8766/avatar-lab/ >/dev/null; then break; fi
+            sleep 1
+          done
+          for model in ethan mei; do
+            google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=420,900 --virtual-time-budget=45000 --dump-dom "http://127.0.0.1:8766/avatar-lab/?model=$model" > /tmp/lab-$model.html
+            grep -F 'data-ready="true"' /tmp/lab-$model.html
+          done
       - name: Collect public assets only
         run: |
           mkdir -p _site
           cp index.html style.css manifest.json IMG_3206.jpeg ogp_meta_1200x630.jpg _site/
           cp -R js chara stage _site/
-          mkdir -p _site/avatar-lab
-          cp -R avatar-lab/index.html avatar-lab/viewer.js avatar-lab/LICENSES.txt avatar-lab/models avatar-lab/vendor _site/avatar-lab/
+          if [ '${{ steps.lab.outcome }}' = success ]; then
+            mkdir -p _site/avatar-lab
+            cp -R avatar-lab/index.html avatar-lab/viewer.js avatar-lab/LICENSES.txt avatar-lab/models avatar-lab/vendor _site/avatar-lab/
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

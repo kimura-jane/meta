@@ -87,6 +87,6 @@ export function setModelSpotlight(avatar, on) {
   const model = avatar?.userData.meshAvatar;
   if (!model) return;
   model.traverse(node => {
-    if (node.isMesh) node.material.emissiveIntensity = on ? 0.72 : 0.40;
+    if (node.isMesh) node.material.emissiveIntensity = model.userData.rigVersion===2 ? (on?.30:.12) : (on?.72:.40);
   });
 }

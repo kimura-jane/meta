@@ -31,3 +31,31 @@ test('20 allowed models, exactly the selected eight plus twelve residents',()=>{
   assert.equal(normalizeAvatarUrl(AVATAR_BASE+'IMG_3898.png'),null);
   assert.equal(normalizeAvatarUrl('https://example.com/image.png'),null);
 });
+
+test('resident meshes have blended skin weights and articulated knees/elbows',()=>{
+  for(const a of AVATAR_CATALOG.filter(a=>a.kind==='resident')){
+    const model=createCatalogModel(THREE,a);
+    assert.equal(model.userData.rigVersion,2);
+    let skins=0,triangles=0,blended=0;
+    model.traverse(o=>{
+      if(!o.isMesh)return;
+      const g=o.geometry;triangles+=(g.index?.count??g.attributes.position.count)/3;
+      if(!o.isSkinnedMesh)return;
+      skins++;assert.equal(o.skeleton.bones.length,2,a.id);
+      const weights=g.attributes.skinWeight;
+      for(let i=0;i<weights.count;i++){
+        const x=weights.getX(i),y=weights.getY(i);
+        assert.ok(Math.abs(x+y-1)<1e-5&&x>=0&&y>=0,a.id);
+        if(x>.01&&y>.01)blended++;
+      }
+    });
+    assert.ok(skins>=4&&blended>0,a.id);
+    assert.ok(triangles<95000,a.id+' triangle budget '+triangles);
+    const m=model.userData.motion;m.swing=.5;model.userData.pose(.4);
+    assert.ok(m.legs[0].children[0].isBone);
+    assert.ok(m.arms[0].children[0].rotation.x<-.1);
+    assert.ok(m.legs[1].children[0].rotation.x>.1);
+    model.updateMatrixWorld(true);model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.update();});
+    model.userData.release();
+  }
+});

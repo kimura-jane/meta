@@ -1,5 +1,5 @@
-import { createDogu } from './dogu-avatar.js?v=avatars-9';
-import {createResidentAvatar} from './avatars-residents.js?v=20-20261208';
+import { createDogu } from './dogu-avatar.js?v=rig-20261208';
+import {createResidentAvatar} from './avatars-residents.js?v=rig-20261208';
 import { addAvatarReference } from './avatar-reference.js?v=avatars-9';
 import { createGownAvatar } from './gown-avatar.js?v=avatars-9';
 import { createTerrierAvatar } from './avatars-terriers.js?v=avatars-9';

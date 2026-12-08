@@ -95,8 +95,13 @@ function createLighting() {
     scene.add(ambientLight);
     
     // ヘミスフィアライト（上下からの柔らかい光）
-    const hemiLight = new THREE.HemisphereLight(0x6666aa, 0x333344, 0.4);
+    const hemiLight = new THREE.HemisphereLight(0xfff2e6, 0x77788d, 0.95);
     scene.add(hemiLight);
+    // Neutral key light makes skin and clothing readable between moving stage lights.
+    const keyLight=new THREE.DirectionalLight(0xfff3e7,.75);
+    keyLight.position.set(3,6,5);scene.add(keyLight);
+    const rimLight=new THREE.DirectionalLight(0xd5e1ff,.36);
+    rimLight.position.set(-3,4,-5);scene.add(rimLight);
     
     debugLog(`照明初期化: 明るさ ${Math.round(roomBrightness * 100)}%`, 'success');
 }

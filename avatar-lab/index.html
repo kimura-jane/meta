@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>3Dアバター品質確認｜竪穴式生住居</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px -apple-system,BlinkMacSystemFont,sans-serif;background:#202123;color:#eee}main{max-width:760px;margin:auto;padding:18px}h1{font-size:20px;margin:0 0 8px}p{color:#bbb;line-height:1.6}#viewport{height:min(62vh,560px);min-height:260px;background:#363739;border-radius:8px;overflow:hidden;position:relative;touch-action:none}canvas{display:block;width:100%;height:100%;touch-action:none}button{font:inherit;padding:10px 15px;border-radius:6px;border:1px solid #777;color:#eee;background:#303133;min-height:44px}button[aria-pressed=true]{background:#e2c39a;color:#211d19;border-color:#e2c39a}.controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}a{color:#e2c39a}#status{min-height:24px}small{color:#bcbcbc}
+</style><script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script></head>
+<body><main><h1>3Dアバター品質確認</h1><p>実際の骨格付きGLBを表示する比較用ページ。会場にはまだ適用していません。</p>
+<div id="viewport" aria-label="3Dモデル。ドラッグで回転できます"></div>
+<div class="controls" aria-label="モデル選択"><button data-model="ethan" aria-pressed="true">男性</button><button data-model="mei" aria-pressed="false">女性</button></div>
+<div class="controls" aria-label="動作選択"><button data-motion="Idle" aria-pressed="true">待機</button><button data-motion="Walk" aria-pressed="false">歩く</button><button data-motion="Clap" aria-pressed="false">拍手</button><button id="zoom" aria-pressed="false">顔を拡大</button></div>
+<div id="status" role="status">読み込み中</div>
+<small>モデル：Microsoft Rocketbox（MIT）、GLB変換：Avatar Studio。<a href="./LICENSES.txt">ライセンス</a> ／ <a href="../">会場へ</a></small></main>
+<script type="module" src="./viewer.js"></script></body></html>

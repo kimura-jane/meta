@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=perf-20261206';
+} from './venue.js?v=avatar-visibility-20261208';
 
 import {
   connectToPartyKit,
@@ -186,15 +186,15 @@ const STAGE_Y = 1.5;
 
 // カメラ制御
 let cameraAngleX = 0;
-let cameraDistance = 6;
-let cameraHeight = 4;
+let cameraDistance = 4.8;
+let cameraHeight = 3.1
 let stageMoveRevision = 0;
 let stageMoving = false;
 
 function resetRoomCamera() {
   cameraAngleX = isOnStage ? Math.PI : 0;
-  cameraHeight = 4;
-  cameraDistance = 6;
+  cameraHeight = 3.1
+  cameraDistance = 4.8;
 }
 
 // ジョイスティック
@@ -897,11 +897,11 @@ async function init() {
   scene.background = new THREE.Color(0x000011);
   scene.fog = new THREE.Fog(0x000011, 20, 80);
 
-  camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-  camera.position.set(0, 4, 10);
+  camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.set(0, 3.1, 4.8);
 
-  renderer = new THREE.WebGLRenderer({ antialias: !mobileRendering, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileRendering ? 1.25 : 2));
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileRendering ? 1.75 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = !mobileRendering;
   document.getElementById('canvas-container').appendChild(renderer.domElement);

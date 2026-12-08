@@ -41,11 +41,19 @@ jobs:
             google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --window-size="$size" --force-device-scale-factor=1 --virtual-time-budget=6000 --dump-dom http://127.0.0.1:8765/tests/venue-layout.html > /tmp/meta-layout-result.html
             grep -F '<output id="result">VENUE_LAYOUT_PASS</output>' /tmp/meta-layout-result.html || { grep -o '<output id="result">[^<]*</output>' /tmp/meta-layout-result.html; exit 1; }
           done
+      - name: Prepare isolated GLB quality preview
+        run: |
+          python3 avatar-lab/fetch-models.py
+          mkdir -p avatar-lab/vendor
+          cp -R node_modules/three/build node_modules/three/examples avatar-lab/vendor/
+          cp node_modules/three/LICENSE avatar-lab/vendor/
       - name: Collect public assets only
         run: |
           mkdir -p _site
           cp index.html style.css manifest.json IMG_3206.jpeg ogp_meta_1200x630.jpg _site/
           cp -R js chara stage _site/
+          mkdir -p _site/avatar-lab
+          cp -R avatar-lab/index.html avatar-lab/viewer.js avatar-lab/LICENSES.txt avatar-lab/models avatar-lab/vendor _site/avatar-lab/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

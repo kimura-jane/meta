@@ -16,7 +16,10 @@ test('20 allowed models, exactly the selected eight plus twelve residents',()=>{
     assert.equal(modelForAvatarUrl(url).id,a.id);
     const model=createCatalogModel(THREE,a);
     assert.equal(model.userData.catalogId,a.id);
-    assert.ok(model.userData.motion.arms.length&&model.userData.motion.legs.length);
+    assert.ok(model.userData.motion.legs.length>0,a.id+' needs walking joints');
+    assert.ok(Array.isArray(model.userData.motion.arms),a.id+' needs motion schema');
+    if(a.kind==='terrier')assert.equal(model.userData.motion.legs.length,4);
+    else assert.ok(model.userData.motion.arms.length>0,a.id+' needs arm joints');
     let meshCount=0;model.traverse(o=>{if(o.isMesh)meshCount++;});assert.ok(meshCount>4);
     const size=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
     assert.ok(Number.isFinite(size.y)&&size.y>.5&&size.y<4,a.id);

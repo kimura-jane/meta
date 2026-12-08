@@ -37,7 +37,7 @@ import {
   unpinComment,
   getEmojiCategories,
   isBlockedConnection, safetySnapshot, setUserBlocked, safetyAction
-} from './connection.js?v=venue-polish-20261207';
+} from './connection.js?v=avatars-20-20261208';
 
 import {
   initSettings,
@@ -47,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=venue-polish-20261207';
+} from './settings.js?v=avatars-20-20261208';
 
 import {
   createAvatar,
@@ -57,12 +57,13 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=cf-migration-20261206';
+} from './utils.js?v=avatars-20-20261208';
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=avatars-9';
-import { avatarUrl, AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
-import { createProfileStore, getLocalProfileStorage } from './profile.js?v=venue-polish-20261207';
+import { avatarUrl, AVATAR_CATALOG, DEFAULT_AVATAR_ID } from './avatar-catalog.js?v=20-20261208';
+import { createProfileStore, getLocalProfileStorage } from './profile.js?v=avatars-20-20261208';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
+if(!profileStore.get().avatarId) profileStore.update({avatarId:DEFAULT_AVATAR_ID});
 const savedProfile = profileStore.get();
 import { allowedText } from './safety.js?v=1';
 import { createSafetyUI } from './safety-ui.js?v=1';

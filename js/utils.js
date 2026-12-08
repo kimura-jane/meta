@@ -3,8 +3,8 @@
 // ============================================
 
 import { setModelSpotlight } from './dogu-avatar.js?v=avatars-9';
-import { modelForAvatarUrl } from './avatar-catalog.js?v=avatars-9';
-import { createCatalogModel } from './catalog-models.js?v=avatars-9';
+import { modelForAvatarUrl, DEFAULT_AVATAR_CHOICE } from './avatar-catalog.js?v=20-20261208';
+import { createCatalogModel } from './catalog-models.js?v=20-20261208';
 
 const THREE = window.THREE;
 
@@ -160,73 +160,28 @@ export function createAvatar(userId, userName, color) {
     head.name = 'avatarHead';
     group.add(head);
 
-    // 画像用プレーン（初期は非表示）
-    const imagePlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.2, 2),
-        new THREE.MeshBasicMaterial({ 
-            transparent: true, 
-            opacity: 1,
-            side: THREE.DoubleSide
-        })
-    );
-    imagePlane.position.y = 1;
-    imagePlane.name = 'avatarImage';
-    imagePlane.visible = false;
-    group.add(imagePlane);
-
+    setAvatarImage(group, null);
     return group;
 }
 
-// --------------------------------------------
-// アバター画像を設定
-// --------------------------------------------
+// The network value identifies an allowlisted model. No 2D billboard or
+// external image fallback; retired/invalid values resolve to the default.
 export function setAvatarImage(avatar, imageUrl) {
-    const imagePlane = avatar.getObjectByName('avatarImage');
-    const body = avatar.getObjectByName('avatarBody');
-    const head = avatar.getObjectByName('avatarHead');
-    if (!imagePlane || avatar.userData.disposed) return;
-    const request = {};
-    avatar.userData.avatarRequest = request;
-
-    const choice = modelForAvatarUrl(imageUrl);
-    if (choice) {
-        if (avatar.userData.meshAvatar?.userData.catalogId !== choice.id) {
-            removeModel(avatar);
-            avatar.userData.meshAvatar = createCatalogModel(THREE, choice);
-            avatar.add(avatar.userData.meshAvatar);
-        }
-        avatar.userData.meshAvatar.userData.motion.initialized = false;
-        setModelSpotlight(avatar, avatar.userData.spotlit);
-        imagePlane.material.map?.dispose();
-        imagePlane.material.map = null;
-        imagePlane.material.needsUpdate = true;
-        imagePlane.visible = false;
-        body.visible = head.visible = false;
-        avatar.userData.hasImage = false;
-        return;
-    }
-
-    new THREE.TextureLoader().load(imageUrl, (texture) => {
-        // A slow image must not overwrite a newer avatar selection.
-        if (avatar.userData.avatarRequest !== request) {
-            texture.dispose();
-            return;
-        }
-        texture.colorSpace = THREE.SRGBColorSpace;
-        const aspect = texture.image.width / texture.image.height;
-        imagePlane.geometry.dispose();
-        imagePlane.geometry = new THREE.PlaneGeometry(2 * aspect, 2);
-        imagePlane.material.map?.dispose();
-        imagePlane.material.map = texture;
-        imagePlane.material.needsUpdate = true;
-        imagePlane.visible = true;
+    if (avatar.userData.disposed) return;
+    const choice=modelForAvatarUrl(imageUrl)||DEFAULT_AVATAR_CHOICE;
+    if (avatar.userData.meshAvatar?.userData.catalogId !== choice.id) {
         removeModel(avatar);
-        body.visible = head.visible = false;
-        avatar.userData.hasImage = true;
-        setAvatarSpotlight(avatar, avatar.userData.spotlit);
-    }, undefined, (error) => {
-        if (avatar.userData.avatarRequest === request) debugLog(`アバター画像読み込み失敗: ${error}`, 'warn');
-    });
+        const model=createCatalogModel(THREE,choice);
+        avatar.userData.meshAvatar=model;
+        avatar.add(model);
+    }
+    avatar.userData.meshAvatar.userData.motion.initialized=false;
+    setModelSpotlight(avatar,avatar.userData.spotlit);
+    for(const name of ['avatarBody','avatarHead']) {
+        const node=avatar.getObjectByName(name);
+        if(node)node.visible=false;
+    }
+    avatar.userData.hasImage=false;
 }
 
 function removeModel(avatar) {

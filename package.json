@@ -7,13 +7,15 @@
     "dev": "wrangler dev",
     "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
     "test": "node --test tests/worker.test.mjs",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test:avatars": "node --test tests/avatar.test.mjs tests/profile.test.mjs"
   },
   "dependencies": {
     "partyserver": "0.5.10"
   },
   "devDependencies": {
     "wrangler": "4.171.0",
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "three": "0.160.0"
   }
 }

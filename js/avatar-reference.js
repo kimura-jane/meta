@@ -81,7 +81,9 @@ export function addAvatarReference(T, model, choice, surfaces, hide) {
     release();
   };
   // Render immediately using model colors; the reference is a progressive detail.
+  model.userData.referencePromise=new Promise(resolve=>{
   new T.ImageLoader().load(refUrl.href, source=>{
+    try {
     if(disposed) return;
     const w=source.naturalWidth, h=source.naturalHeight;
     if(!w || !h) return;
@@ -104,5 +106,7 @@ export function addAvatarReference(T, model, choice, surfaces, hide) {
       for(const part of hide[key]||[]) part.visible=false;
     }
     model.userData.referenceReady=true;
-  },undefined,()=>{ /* The untextured 3D model remains usable offline. */ });
+    } finally { resolve(); }
+  },undefined,()=>resolve());
+  });
 }

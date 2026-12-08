@@ -3,6 +3,7 @@
 import { Server, routePartykitRequest } from "partyserver";
 import type { Connection, ConnectionContext } from "partyserver";
 import { allowedText } from "../js/safety.js";
+import {normalizeAvatarUrl} from "../js/avatar-roster.js";
 
 type Env = { Main: DurableObjectNamespace<MetaRoom>; HOST_PASSWORD?: string; ROOM_PASSWORD?: string };
 
@@ -635,18 +636,17 @@ export class MetaRoom extends Server<Env> {
   handleAvatarChange(conn: Connection, data: any) {
     if (!this.canAccessContent(conn.id)) return;
 
-    const avatarFiles = new Set(['12444.png','12555.png','IMG_1677.png','IMG_1861.png','IMG_1889.png','IMG_2958.png','IMG_3264.png','IMG_3267.png','IMG_3269.png','IMG_3325.png','IMG_3326.png','IMG_3327.webp','IMG_3328.webp','IMG_7483.png','onigiriya_kanatake_512.png','IMG_3898.png','IMG_3899.png','IMG_3900.png','IMG_3901.png','IMG_3902.jpeg','dogu-3d.svg']);
-    const prefix='https://raw.githubusercontent.com/kimura-jane/meta/main/chara/';
-    if (typeof data.imageUrl!=='string'||!data.imageUrl.startsWith(prefix)||!avatarFiles.has(data.imageUrl.slice(prefix.length).replace(/\?avatar=3d$/,''))) return;
+    const avatarUrl=normalizeAvatarUrl(data.imageUrl);
+    if(!avatarUrl)return;
     const user = this.users.get(conn.id);
     if (user) {
-      user.avatarUrl = data.imageUrl;
+      user.avatarUrl = avatarUrl;
     }
 
     this.broadcastAllowed({
       type: "avatarChange",
       odUserId: conn.id,
-      imageUrl: data.imageUrl
+      imageUrl: avatarUrl
     }, conn.id);
   }
 

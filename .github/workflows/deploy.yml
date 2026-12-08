@@ -16,6 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run test:avatars
       - name: Validate JavaScript and safety menu
         shell: bash
         run: |
@@ -30,6 +35,8 @@ jobs:
           done
           google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/safety-ui.html > /tmp/meta-ui-result.html
           grep -F '<output id="result">SAFETY_UI_PASS</output>' /tmp/meta-ui-result.html
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=35000 --dump-dom http://127.0.0.1:8765/tests/avatar-preview.html > /tmp/meta-avatar-result.html
+          grep -F '<output id="result">AVATAR_PREVIEW_PASS</output>' /tmp/meta-avatar-result.html
           for size in 320,720 390,844 844,390 1280,800; do
             google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --window-size="$size" --force-device-scale-factor=1 --virtual-time-budget=6000 --dump-dom http://127.0.0.1:8765/tests/venue-layout.html > /tmp/meta-layout-result.html
             grep -F '<output id="result">VENUE_LAYOUT_PASS</output>' /tmp/meta-layout-result.html || { grep -o '<output id="result">[^<]*</output>' /tmp/meta-layout-result.html; exit 1; }

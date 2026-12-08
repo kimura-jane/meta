@@ -2,8 +2,9 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=venue-polish-20261207';
-import { AVATAR_CATALOG } from './avatar-catalog.js?v=avatars-9';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatars-20-20261208';
+import { AVATAR_CATALOG } from './avatar-catalog.js?v=20-20261208';
+import {renderAvatarPreviews} from './avatar-preview.js?v=20-20261208';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -41,7 +42,7 @@ let hostLoginPending = false;
 function initSettings(userName, cbs, profile = {}) {
   currentSettings.userName = userName;
   currentSettings.selectedAvatar = profile.avatarId || null;
-  currentSettings.selectedAvatarMode = profile.avatarMode === '2d' ? '2d' : '3d';
+  currentSettings.selectedAvatarMode = '3d';
   currentSettings.visibleNames = profile.visibleNames !== false;
   currentSettings.notifications = profile.notifications !== false;
   callbacks = { ...callbacks, ...(cbs || {}) };
@@ -277,10 +278,6 @@ function createSettingsUI() {
     <details class="menu-section" id="avatar-section">
       <summary>アバター</summary>
       <div class="menu-body">
-      <div class="avatar-mode" role="group" aria-label="アバター表示形式">
-        <button id="avatar-mode-3d" type="button" aria-pressed="true">3D</button>
-        <button id="avatar-mode-2d" type="button" aria-pressed="false">2D</button>
-      </div>
       <div id="avatar-grid" class="avatar-grid"></div>
       </div>
     </details>
@@ -506,45 +503,39 @@ function createSettingsUI() {
 
   // --- アバター
   const avatarGrid = document.getElementById('avatar-grid');
-  const tab3d = document.getElementById('avatar-mode-3d');
-  const tab2d = document.getElementById('avatar-mode-2d');
-  let mode = currentSettings.selectedAvatarMode || '3d';
-  let avatarChoicesReady = false;
-  function drawAvatarChoices() {
-    avatarChoicesReady = true;
-    const is3d = mode === '3d';
-    tab3d.setAttribute('aria-pressed', String(is3d));
-    tab2d.setAttribute('aria-pressed', String(!is3d));
+  let avatarChoicesReady=false, cancelPreviews=null;
+  const avatarSection=document.getElementById('avatar-section');
+  function drawAvatarChoices(){
+    if(avatarChoicesReady||cancelPreviews)return;
     avatarGrid.replaceChildren();
-    for (const { id, file, label } of AVATAR_CATALOG) {
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.className = 'avatar-option';
-      option.dataset.charaId = id;
-      option.setAttribute('aria-label', `${label}（${mode.toUpperCase()}）`);
-      option.setAttribute('aria-pressed', String(currentSettings.selectedAvatar === id && currentSettings.selectedAvatarMode === mode));
-      const preview = document.createElement('img');
-      preview.src = new URL(`../chara/${file}`, import.meta.url).href;
-      preview.alt = '';
-      preview.loading = 'lazy';
-      preview.decoding = 'async';
-      option.appendChild(preview);
-      option.onclick = () => {
-        avatarGrid.querySelectorAll('.avatar-option').forEach(btn => btn.setAttribute('aria-pressed', 'false'));
-        option.setAttribute('aria-pressed', 'true');
-        currentSettings.selectedAvatar = id;
-        currentSettings.selectedAvatarMode = mode;
-        if (callbacks.onAvatarChange) callbacks.onAvatarChange(id, mode);
+    const entries=[];
+    for(const choice of AVATAR_CATALOG){
+      const {id,label}=choice;
+      const option=document.createElement('button');
+      option.type='button';option.className='avatar-option';option.dataset.charaId=id;
+      option.setAttribute('aria-label',label);
+      option.setAttribute('aria-pressed',String(currentSettings.selectedAvatar===id));
+      const canvas=document.createElement('canvas');
+      canvas.width=176;canvas.height=176;canvas.setAttribute('aria-hidden','true');
+      option.appendChild(canvas);
+      option.onclick=()=>{
+        avatarGrid.querySelectorAll('.avatar-option').forEach(btn=>btn.setAttribute('aria-pressed','false'));
+        option.setAttribute('aria-pressed','true');
+        currentSettings.selectedAvatar=id;currentSettings.selectedAvatarMode='3d';
+        callbacks.onAvatarChange?.(id,'3d');
       };
-      avatarGrid.appendChild(option);
+      avatarGrid.appendChild(option);entries.push({choice,canvas});
     }
+    cancelPreviews=renderAvatarPreviews(window.THREE,entries,ok=>{
+      cancelPreviews=null;avatarChoicesReady=ok;
+    });
   }
-  tab3d.onclick = () => { if (mode !== '3d') { mode = '3d'; drawAvatarChoices(); } };
-  tab2d.onclick = () => { if (mode !== '2d') { mode = '2d'; drawAvatarChoices(); } };
-  // Load previews only after settings is opened, not during room startup.
-
-  document.getElementById('avatar-section').addEventListener('toggle', event => {
-    if (event.currentTarget.open && !avatarChoicesReady) drawAvatarChoices();
+  function stopAvatarPreviews(){
+    if(cancelPreviews){cancelPreviews();cancelPreviews=null;}
+  }
+  avatarSection.addEventListener('toggle',()=>{
+    if(avatarSection.open&&!panel.classList.contains('hidden'))drawAvatarChoices();
+    else stopAvatarPreviews();
   });
 
   // --- 背景
@@ -603,6 +594,7 @@ function createSettingsUI() {
   }
   function closePanel() {
     if(panel.classList.contains('hidden')) return;
+    stopAvatarPreviews();
     if(callbacks.onPanelChange) callbacks.onPanelChange(false);
     overlay.style.display='none';
     panel.classList.add('hidden');
@@ -756,7 +748,7 @@ function createSettingsUI() {
     .avatar-mode button[aria-pressed="true"] { border-color:#ff88ff; background:#513550; }
     .avatar-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
     .avatar-option { position:relative; display:block; width:100%; aspect-ratio:1; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#32303a; color:#fff; cursor:pointer; }
-    .avatar-option img { display:block; width:100%; height:100%; object-fit:contain; }
+    .avatar-option canvas { display:block; width:100%; height:100%; object-fit:contain; }
     .avatar-option[aria-pressed="true"] { border-color:#ff88ff; }
     .avatar-option:focus-visible, .avatar-mode button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
     .bg-option:hover { transform: scale(1.05); box-shadow: 0 0 10px rgba(102,255,255,0.5); }

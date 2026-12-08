@@ -7,7 +7,7 @@ test('name, avatar, color, and ID survive restart', () => {
   const storage=memory(), a=createProfileStore(choices,storage), first=a.get();
   assert.ok(a.update({name:'縄文',avatarId:'a',avatarMode:'2d',visibleNames:false,notifications:false}));
   const b=createProfileStore(choices,storage).get();
-  assert.deepEqual(b,{...first,name:'縄文',avatarId:'a',avatarMode:'2d',visibleNames:false,notifications:false});
+  assert.deepEqual(b,{...first,name:'縄文',avatarId:'a',avatarMode:'3d',visibleNames:false,notifications:false});
 });
 test('unknown avatars and injected credentials are discarded',()=>{
   const storage=memory();const a=createProfileStore(choices,storage);

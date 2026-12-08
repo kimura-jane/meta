@@ -18,6 +18,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: npm run test:avatars
       - name: Local WebSocket integration tests
         shell: bash
         run: |

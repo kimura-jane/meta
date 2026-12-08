@@ -13,7 +13,7 @@ function normalize(value, validAvatarIds) {
     id: typeof v.id === 'string' && /^[a-f0-9-]{32,36}$/i.test(v.id) ? v.id : newId(),
     name: typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, 60) : 'ゲスト' + Math.floor(Math.random() * 1000),
     avatarId: typeof v.avatarId === 'string' && validAvatarIds.has(v.avatarId) ? v.avatarId : null,
-    avatarMode: v.avatarMode === '2d' ? '2d' : '3d',
+    avatarMode: '3d',
     color: Number.isInteger(v.color) && v.color >= 0 && v.color <= 0xffffff ? v.color : Math.floor(Math.random() * 0x1000000),
     visibleNames: v.visibleNames !== false,
     notifications: v.notifications !== false

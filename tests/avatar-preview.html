@@ -1,0 +1,10 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><body><output id="result">PENDING</output><script type="module">
+import * as T from '../node_modules/three/build/three.module.js';
+import {AVATAR_CATALOG} from '../js/avatar-catalog.js';
+import {renderAvatarPreviews} from '../js/avatar-preview.js';
+const entries=AVATAR_CATALOG.map(choice=>{const canvas=document.createElement('canvas');canvas.width=176;canvas.height=176;document.body.append(canvas);return {choice,canvas};});
+renderAvatarPreviews(T,entries,ok=>{
+  const good=entries.every(({canvas})=>canvas.dataset.rendered==='true'&&canvas.getContext('2d').getImageData(0,0,176,176).data.some((v,i)=>i%4===3&&v>0));
+  document.querySelector('#result').textContent=ok&&good?'AVATAR_PREVIEW_PASS':'AVATAR_PREVIEW_FAIL';
+});
+</script></body></html>

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {AVATAR_CATALOG,avatarUrl,modelForAvatarUrl,DEFAULT_AVATAR_ID} from '../js/avatar-catalog.js';
+import {createCatalogModel} from '../js/catalog-models.js';
+import {normalizeAvatarUrl,AVATAR_BASE} from '../js/avatar-roster.js';
+test('20 allowed models, exactly the selected eight plus twelve residents',()=>{
+  assert.equal(AVATAR_CATALOG.length,20);
+  assert.equal(new Set(AVATAR_CATALOG.map(a=>a.id)).size,20);
+  assert.deepEqual(AVATAR_CATALOG.slice(0,8).map(a=>a.id),['12444','12555','IMG_1677','IMG_1861','IMG_1889','IMG_2958','IMG_3264','onigiriya_kanatake_512']);
+  assert.equal(AVATAR_CATALOG.filter(a=>a.kind==='resident').length,13);
+  for(const a of AVATAR_CATALOG){
+    const url=avatarUrl(a.id,'2d');
+    assert.ok(url.endsWith('?avatar=3d'));
+    assert.equal(normalizeAvatarUrl(url),url);
+    assert.equal(modelForAvatarUrl(url).id,a.id);
+    const model=createCatalogModel(THREE,a);
+    assert.equal(model.userData.catalogId,a.id);
+    assert.ok(model.userData.motion.arms.length&&model.userData.motion.legs.length);
+    let meshCount=0;model.traverse(o=>{if(o.isMesh)meshCount++;});assert.ok(meshCount>4);
+    const size=new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+    assert.ok(Number.isFinite(size.y)&&size.y>.5&&size.y<4,a.id);
+    model.userData.release();
+  }
+  assert.ok(avatarUrl(DEFAULT_AVATAR_ID));
+  for(const id of ['IMG_3327','IMG_3898','IMG_3901','dogu-3d'])assert.equal(avatarUrl(id),null);
+  assert.equal(normalizeAvatarUrl(AVATAR_BASE+'IMG_3264.png'),avatarUrl('IMG_3264'));
+  assert.equal(normalizeAvatarUrl(AVATAR_BASE+'IMG_3898.png'),null);
+  assert.equal(normalizeAvatarUrl('https://example.com/image.png'),null);
+});

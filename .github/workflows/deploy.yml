@@ -56,10 +56,15 @@ jobs:
             if curl -fsS http://127.0.0.1:8766/avatar-lab/ >/dev/null; then break; fi
             sleep 1
           done
-          for model in ethan mei; do
-            google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=420,900 --virtual-time-budget=45000 --dump-dom "http://127.0.0.1:8766/avatar-lab/?model=$model" > /tmp/lab-$model.html
-            grep -F 'data-ready="true"' /tmp/lab-$model.html
-          done
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.51.1
+          node avatar-lab/test-viewer.mjs
+      - name: Upload GLB preview diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: avatar-lab-diagnostics
+          path: /tmp/avatar-lab-diagnostics/
+          if-no-files-found: ignore
       - name: Collect public assets only
         run: |
           mkdir -p _site

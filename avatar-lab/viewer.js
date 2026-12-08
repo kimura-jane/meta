@@ -20,7 +20,7 @@ function play(){const next=actions[motion.toLowerCase()]||actions.idle;if(!next|
 function frameCamera(){const aspect=host.clientWidth/Math.max(1,host.clientHeight);camera.aspect=aspect;camera.updateProjectionMatrix();const fit=Math.max(1,.68/aspect);camera.position.set(0,zoom?1.58:1.06,zoom?1.0:3.25*fit);camera.lookAt(0,zoom?1.56:.91,0);}
 new ResizeObserver(()=>{renderer.setSize(host.clientWidth,host.clientHeight,false);frameCamera();}).observe(host);
 async function load(id){
-  const current=++revision;status.textContent='3Dモデル読み込み中';status.dataset.ready='false';
+  const current=++revision;status.textContent='3Dモデル読み込み中';status.dataset.ready='false';delete status.dataset.error;
   try{
     const gltf=await loader.loadAsync(sources[id]);
     if(current!==revision){dispose(gltf.scene);return;}
@@ -41,7 +41,7 @@ async function load(id){
     let skins=0;gltf.scene.traverse(o=>{if(o.isSkinnedMesh)skins++;});
     if(!skins||!actions.idle||!actions.walk)throw Error('Model lacks rig or required motions');
     status.textContent='表示完了';status.dataset.ready='true';status.dataset.skins=String(skins);
-  }catch(e){if(current===revision){status.textContent='読み込みに失敗しました';status.dataset.ready='false';}console.error(e);}
+  }catch(e){if(current===revision){status.textContent='読み込みに失敗しました';status.dataset.ready='false';status.dataset.error=String(e);status.textContent+='：'+String(e.message||e);}console.error(e);}
 }
 let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{drag=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);});
 renderer.domElement.addEventListener('pointermove',e=>{if(drag!==null){turntable.rotation.y+=(e.clientX-drag)*.012;drag=e.clientX;}});

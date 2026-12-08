@@ -11,6 +11,7 @@ export function renderAvatarPreviews(T, entries, onComplete=()=>{}) {
   async function run(){
     let success=true;
     try {
+      if(cancelled)return;
       renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
       renderer.setSize(176,176,false);renderer.setPixelRatio(1);
       renderer.setClearColor(0x000000,0);
@@ -57,6 +58,7 @@ export function renderAvatarPreviews(T, entries, onComplete=()=>{}) {
     }catch(e){success=false;console.warn('Avatar previews unavailable',e);}
     finally{release();if(!cancelled)onComplete(success);}
   }
-  run();
+  // Defer even a synchronous WebGL failure until the caller stores cancel.
+  queueMicrotask(run);
   return cancel;
 }

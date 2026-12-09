@@ -3,7 +3,7 @@
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
 import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatar-rig-20261208';
-import { AVATAR_CATALOG } from './avatar-catalog.js?v=20-20261208';
+import { AVATAR_CATALOG } from './avatar-catalog.js?v=young-20261209';
 import {renderAvatarPreviews} from './avatar-preview.js?v=rig-20261208';
 
 const STAGE_BACKGROUNDS = [

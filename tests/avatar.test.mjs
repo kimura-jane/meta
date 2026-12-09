@@ -59,3 +59,8 @@ test('resident meshes have blended skin weights and articulated knees/elbows',()
     model.userData.release();
   }
 });
+
+test('former older resident slots now use younger adult designs, with saved IDs preserved',()=>{
+  const ids=["city_50m_a","city_50m_b","city_50f_a","city_50f_b"];
+  for(const id of ids){const a=AVATAR_CATALOG.find(a=>a.id===id);assert.ok(a);assert.equal(a.config.mature,undefined);assert.equal(a.config.beard,undefined);assert.equal(modelForAvatarUrl(avatarUrl(id)).id,id);}
+});

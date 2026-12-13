@@ -19,7 +19,7 @@
     <meta name="twitter:description" content="メタバース空間でライブ体験">
     <meta name="twitter:image" content="https://raw.githubusercontent.com/kimura-jane/meta/main/ogp_meta_1200x630.jpg">
     
-    <link rel="stylesheet" href="style.css?v=avatar-rig-20261208">
+    <link rel="stylesheet" href="style.css?v=design-v2b-20261213">
 </head>
 <body>
     <!-- 3D描画エリア -->
@@ -97,11 +97,11 @@
         </div>
     <div id="controls-area">
         <!-- アクションボタン -->
-        <div id="action-buttons">
+        <div id="action-buttons" role="group" aria-label="ライブ応援">
             <button type="button" id="otagei-btn" class="action-btn" aria-pressed="false" aria-label="オタ芸" title="オタ芸"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M4 5l2 2m14-2-2 2M9 9l-5 4 3 2 3-2v7m4-11 6 4-3 2-3-2v7"/><circle cx="12" cy="8" r="2"/></svg><span>オタ芸</span></button>
             <button type="button" id="penlight-btn" class="action-btn" aria-pressed="false" aria-label="ペンライト（長押しで色を変更）" title="ペンライト（長押しで色を変更）"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="2"/><path d="M10 14v6a2 2 0 0 0 4 0v-6M6 4 4 2m14 2 2-2"/></svg><span>ライト</span></button>
             <button type="button" id="penlight-color-btn" class="action-btn" aria-label="ペンライトの色" aria-expanded="false" aria-controls="penlight-colors"><span class="light-color-dot" aria-hidden="true"></span><span>色</span></button>
-            <button type="button" id="emoji-btn" class="action-btn" aria-expanded="false" aria-controls="emoji-panel" aria-label="リアクション" title="リアクション"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg><span>リアクション</span></button>
+            <button type="button" id="emoji-btn" class="action-btn" aria-expanded="false" aria-controls="emoji-panel" aria-label="リアクション" title="リアクション"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/></svg><span>絵文字</span></button>
         </div>
     </div>
 
@@ -123,6 +123,6 @@
     <script src="https://download.agora.io/sdk/release/AgoraRTC_N-4.20.0.js"></script>
     
     <!-- メインスクリプト -->
-    <script type="module" src="js/main.js?v=avatar-visibility-20261208"></script>
+    <script type="module" src="js/main.js?v=design-v2b-20261213"></script>
 </body>
 </html>

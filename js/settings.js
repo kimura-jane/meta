@@ -2,9 +2,9 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatar-rig-20261208';
-import { AVATAR_CATALOG } from './avatar-catalog.js?v=20-20261208';
-import {renderAvatarPreviews} from './avatar-preview.js?v=rig-20261208';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=design-v2b-20261213';
+import { AVATAR_CATALOG } from './avatar-catalog.js?v=design-v2-20261213';
+import {renderAvatarPreviews} from './avatar-preview.js?v=design-v2-20261213';
 
 const STAGE_BACKGROUNDS = [
   { name: 'デフォルト', file: 'IMG_3206.jpeg', isRoot: true },
@@ -222,9 +222,9 @@ function createSettingsUI() {
     right: 16px;
     width: 56px;
     height: 56px;
-    border-radius: 50%;
-    background: rgba(30, 30, 40, 0.9);
-    border: 2px solid rgba(255, 102, 255, 0.5);
+    border-radius: 8px;
+    background: #242526;
+    border: 0;
     color: white;
     font-size: 28px;
     cursor: pointer;
@@ -232,7 +232,7 @@ function createSettingsUI() {
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 0 15px rgba(255, 102, 255, 0.3);
+    box-shadow: none;
     transition: all 0.3s ease;
   `;
   document.body.appendChild(settingsBtn);
@@ -518,6 +518,7 @@ function createSettingsUI() {
       const canvas=document.createElement('canvas');
       canvas.width=176;canvas.height=176;canvas.setAttribute('aria-hidden','true');
       option.appendChild(canvas);
+      const labelEl=document.createElement('span');labelEl.className='avatar-label';labelEl.textContent=label;option.appendChild(labelEl);
       option.onclick=()=>{
         avatarGrid.querySelectorAll('.avatar-option').forEach(btn=>btn.setAttribute('aria-pressed','false'));
         option.setAttribute('aria-pressed','true');

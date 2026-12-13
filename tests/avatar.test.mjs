@@ -4,9 +4,9 @@ import * as THREE from 'three';
 import {AVATAR_CATALOG,avatarUrl,modelForAvatarUrl,DEFAULT_AVATAR_ID} from '../js/avatar-catalog.js';
 import {createCatalogModel} from '../js/catalog-models.js';
 import {normalizeAvatarUrl,AVATAR_BASE} from '../js/avatar-roster.js';
-test('20 allowed models, exactly the selected eight plus twelve residents',()=>{
-  assert.equal(AVATAR_CATALOG.length,20);
-  assert.equal(new Set(AVATAR_CATALOG.map(a=>a.id)).size,20);
+test('24 allowed models, including four approved mascots',()=>{
+  assert.equal(AVATAR_CATALOG.length,24);
+  assert.equal(new Set(AVATAR_CATALOG.map(a=>a.id)).size,24);
   assert.deepEqual(AVATAR_CATALOG.slice(0,8).map(a=>a.id),['12444','12555','IMG_1677','IMG_1861','IMG_1889','IMG_2958','IMG_3264','onigiriya_kanatake_512']);
   assert.equal(AVATAR_CATALOG.filter(a=>a.kind==='resident').length,13);
   for(const a of AVATAR_CATALOG){
@@ -59,3 +59,10 @@ test('resident meshes have blended skin weights and articulated knees/elbows',()
     model.userData.release();
   }
 });
+
+test('former older resident slots now use younger adult designs, with saved IDs preserved',()=>{
+  const ids=["city_50m_a","city_50m_b","city_50f_a","city_50f_b"];
+  for(const id of ids){const a=AVATAR_CATALOG.find(a=>a.id===id);assert.ok(a);assert.equal(a.config.mature,undefined);assert.equal(a.config.beard,undefined);assert.equal(modelForAvatarUrl(avatarUrl(id)).id,id);}
+});
+
+test('four approved mascot models have walk joints and normalized wire IDs',()=>{for(const id of ['black_cat','tv_robot','alien','capybara']){const choice=modelForAvatarUrl(avatarUrl(id));assert.equal(choice.kind,'live-mascot');const m=createCatalogModel(THREE,choice);assert.equal(m.userData.motion.arms.length,2);assert.equal(m.userData.motion.legs.length,2);m.userData.release();}});

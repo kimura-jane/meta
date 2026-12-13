@@ -1332,8 +1332,8 @@ button:disabled { cursor: default; }
 
 /* Venue 0.1.x: readable controls, unobstructed stage, no decorative effects. */
 :root { --keyboard-inset:0px; }
-#room-info { padding:7px 10px 2px; background:rgba(20,21,23,.86); }
-#room-title { font-size:15px; line-height:1.35; white-space:normal; overflow-wrap:anywhere; }
+#room-info { padding:6px 9px 0; background:#202123; border-radius:7px; }
+#room-title { font-size:14px; line-height:1.35; font-weight:500; white-space:normal; overflow-wrap:anywhere; }
 #room-stats { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:4px 9px; min-height:36px; margin:0; padding:0; border:0; background:none; color:var(--ui-muted); font-size:12px; cursor:pointer; text-align:left; }
 #room-stats .stat-item { white-space:nowrap; font-size:inherit; }
 #room-stats svg { flex:none; }
@@ -1346,17 +1346,19 @@ button:disabled { cursor: default; }
 #chat-form { min-height:48px; }
 #chat-input { min-width:0; font-size:16px; user-select:text; -webkit-user-select:text; touch-action:manipulation; }
 #chat-submit:disabled { opacity:.45; }
-#chat-toggle { border-radius:8px; }
+#chat-toggle { border-radius:7px; background:#242526; font-weight:500; }
 #chat-toggle[aria-expanded=true] { color:var(--ui-accent); }
 .chat-message { min-height:36px; }
 .chat-message .safety-more { min-height:44px; width:44px; flex-basis:44px; }
-#action-buttons { gap:5px; }
-.action-btn,.action-btn:hover { width:58px; height:58px; flex-direction:column; gap:3px; padding:5px 2px; color:var(--ui-text); background:rgba(24,25,27,.88); }
-.action-btn span:not(.light-color-dot) { font:500 10px/1.2 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; white-space:nowrap; pointer-events:none; }
+#action-buttons { gap:0; background:#242526; border:1px solid #454443; border-radius:9px; overflow:hidden; }
+.action-btn,.action-btn:hover { width:58px; height:58px; flex-direction:column; gap:3px; padding:5px 2px; color:var(--ui-text); background:transparent; border-radius:0; box-shadow:none; }
+.action-btn span:not(.light-color-dot) { font-family:inherit; font-size:11px; font-weight:500; line-height:1.2; white-space:nowrap; pointer-events:none; }
 .action-btn svg { width:22px; height:22px; }
 .action-btn.active,.action-btn[aria-expanded=true] { color:var(--ui-ink); background:var(--ui-accent); }
 #penlight-btn.active { color:var(--ui-ink); background:var(--ui-accent); }
 #penlight-btn.active svg { filter:none; stroke:currentColor; }
+#action-buttons .action-btn + .action-btn { border-left:1px solid #454443; }
+#action-buttons .action-btn:focus-visible { outline-offset:-3px; }
 #penlight-color-btn { width:44px; }
 .light-color-dot { display:block; width:17px; height:17px; border:1px solid rgba(255,255,255,.55); border-radius:50%; background:var(--light-color,#fff); pointer-events:none; }
 #penlight-colors,#emoji-panel { bottom:calc(var(--ui-bottom) + 70px); background:#202123; }
@@ -1365,7 +1367,7 @@ button:disabled { cursor: default; }
 .color-btn:hover { transform:none; }
 #emoji-panel { width:min(300px,calc(100vw - var(--ui-left) - var(--ui-right))); max-height:calc(100% - 130px); }
 #emoji-tabs { overflow-x:auto; }
-.emoji-tab { font:500 12px/1.2 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif; min-width:max-content; min-height:44px; padding:8px; }
+.emoji-tab { font-family:inherit; font-size:12px; font-weight:500; line-height:1.2; min-width:max-content; min-height:44px; padding:8px; }
 #emoji-grid { grid-template-columns:repeat(5,minmax(44px,1fr)); max-height:128px; padding:6px; gap:4px; }
 .emoji-item { width:100%; height:44px; }
 #settings-panel { width:min(360px,92vw) !important; scroll-padding-top:60px; }
@@ -1400,9 +1402,9 @@ body.chat-keyboard #chat-messages { max-height:60px; }
   #emoji-grid { max-height:94px; }
 }
 @media(max-width:359px) {
-  #action-buttons { gap:3px; }
+  #action-buttons { gap:0; }
   .action-btn,.action-btn:hover { width:47px; }
-  .action-btn span:not(.light-color-dot) { font-size:9px; }
+  .action-btn span:not(.light-color-dot) { font-size:10px; }
   #penlight-color-btn { width:44px; }
   #joystick-base { width:72px; height:72px; }
   #chat-container { bottom:calc(var(--ui-bottom) + 84px); }
@@ -1412,6 +1414,9 @@ body.chat-keyboard #chat-messages { max-height:60px; }
 }
 
 /* Actual 3D model renders, not original avatar pictures. */
-#avatar-grid .avatar-option { background:#303133; border:2px solid transparent; border-radius:8px; }
+#settings-panel #avatar-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+#avatar-grid .avatar-option { display:flex; flex-direction:column; aspect-ratio:auto; background:#292a2b; border:1px solid transparent; border-radius:6px; }
+#avatar-grid .avatar-label { padding:4px 3px 6px; font-size:10px; line-height:1.35; min-height:36px; color:var(--ui-text); overflow-wrap:anywhere; }
+#avatar-grid .avatar-option[aria-pressed=true] .avatar-label { color:var(--ui-accent); }
 #avatar-grid .avatar-option[aria-pressed=true] { border-color:var(--ui-accent); }
-#avatar-grid canvas { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+#avatar-grid canvas { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:contain; pointer-events:none; }

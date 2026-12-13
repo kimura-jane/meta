@@ -1,3 +1,4 @@
+import {createLiveMascot} from './avatars-live-mascots.js?v=design-v2';
 import { createDogu } from './dogu-avatar.js?v=rig-20261208';
 import {createResidentAvatar} from './avatars-residents.js?v=rig-20261208';
 import { addAvatarReference } from './avatar-reference.js?v=avatars-9';
@@ -19,6 +20,7 @@ const dedicated = new Map([
 
 
 export function createCatalogModel(T, choice) {
+  if(choice.kind==='live-mascot') return createLiveMascot(T,choice);
   if(choice.kind==='resident') return createResidentAvatar(T,choice);
   const builder = dedicated.get(choice.id);
   if (builder) return builder(T, choice);

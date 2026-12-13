@@ -13,6 +13,8 @@ try{
    await page.screenshot({path:'/tmp/design-review/actual-'+width+'x'+height+'.png'});
    const canvas=await page.locator('#canvas-container canvas').boundingBox();
    assert.equal(Math.round(canvas.width),width);assert.equal(Math.round(canvas.height),height);
+   const clipped=await page.locator('#action-buttons .action-btn span:not(.light-color-dot)').evaluateAll(nodes=>nodes.filter(n=>n.getBoundingClientRect().width>n.parentElement.clientWidth).map(n=>n.textContent));
+   assert.deepEqual(clipped,[],'toolbar labels must fit');
    await page.locator('#settings-btn').click();
    await page.locator('#avatar-section summary').click();
    await page.waitForFunction(()=>document.querySelectorAll('#avatar-grid canvas[data-rendered="true"]').length===24,undefined,{timeout:60000});

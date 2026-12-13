@@ -57,6 +57,11 @@ test('public access, host auth, chat, motion, stage permissions, private room', 
     assert.equal(reports.reports[0].reason,'harassment');
     a.send('resolveReport',{reportId:reports.reports[0].id});
     await a.next('safetyState',s=>s.reports.length===0);
+    for(const id of ['black_cat','tv_robot','alien','capybara']){
+      const imageUrl='https://raw.githubusercontent.com/kimura-jane/meta/main/chara/'+id+'.model?avatar=3d';
+      b.send('avatarChange',{imageUrl});
+      assert.equal((await a.next('avatarChange',m=>m.imageUrl===imageUrl)).imageUrl,imageUrl);
+    }
     b.send('position', { x: 1, y: 0, z: 2 });
     assert.equal((await a.next('position')).x, 1);
     b.send('requestSpeak');

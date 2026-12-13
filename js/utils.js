@@ -3,8 +3,8 @@
 // ============================================
 
 import { setModelSpotlight } from './dogu-avatar.js?v=rig-20261208';
-import { modelForAvatarUrl, DEFAULT_AVATAR_CHOICE } from './avatar-catalog.js?v=young-20261209';
-import { createCatalogModel } from './catalog-models.js?v=rig-20261208';
+import { modelForAvatarUrl, DEFAULT_AVATAR_CHOICE } from './avatar-catalog.js?v=design-v2-20261213';
+import { createCatalogModel } from './catalog-models.js?v=design-v2-20261213';
 
 const THREE = window.THREE;
 

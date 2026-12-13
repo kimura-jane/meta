@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=avatar-visibility-20261208';
+} from './venue.js?v=design-v2-20261213';
 
 import {
   connectToPartyKit,
@@ -47,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=young-20261209';
+} from './settings.js?v=design-v2-20261213';
 
 import {
   createAvatar,
@@ -57,10 +57,10 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=young-20261209';
+} from './utils.js?v=design-v2-20261213';
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=rig-20261208';
-import { avatarUrl, AVATAR_CATALOG, DEFAULT_AVATAR_ID } from './avatar-catalog.js?v=young-20261209';
+import { avatarUrl, AVATAR_CATALOG, DEFAULT_AVATAR_ID } from './avatar-catalog.js?v=design-v2-20261213';
 import { createProfileStore, getLocalProfileStorage } from './profile.js?v=avatar-rig-20261208';
 const profileStore = createProfileStore(new Set(AVATAR_CATALOG.map(a => a.id)), getLocalProfileStorage());
 if(!profileStore.get().avatarId) profileStore.update({avatarId:DEFAULT_AVATAR_ID});
@@ -547,15 +547,15 @@ function ensureNameTagLayer() {
         position: absolute;
         transform: translate(-50%, -100%);
         padding: 4px 8px;
-        border-radius: 999px;
+        border-radius: 5px;
         font-size: 12px;
-        font-weight: 800;
+        font-weight: 500;
         color: white;
         background: rgba(0,0,0,0.55);
         border: 1px solid rgba(255,255,255,0.18);
         white-space: nowrap;
         text-shadow: 0 1px 2px rgba(0,0,0,0.7);
-        backdrop-filter: blur(4px);
+        backdrop-filter: none;
       }
       .name-tag.hidden { display: none; }
     `;
@@ -948,7 +948,7 @@ async function init() {
       myAvatarUrl = imageUrl;
       profileStore.update({ avatarId: id, avatarMode: mode });
       sendAvatarChange(imageUrl);
-      showNotification(`アバターを変更しました`, 'success');
+      // Selection state already confirms the change; avoid covering the stage.
     },
     onVisibleNamesChange: (visibleNames) => { profileStore.update({ visibleNames }); },
     onNotificationsChange: (notifications) => { profileStore.update({ notifications }); },
@@ -983,7 +983,7 @@ async function init() {
     },
     onResetCamera: () => {
       resetRoomCamera();
-      showNotification('カメラをリセットしました', 'info');
+      // The camera moves immediately; no redundant toast.
     },
     onHostLogin: (pass) => {
       debugLog(`[Settings] onHostLogin called`, 'info');

@@ -1,4 +1,4 @@
-import {createCatalogModel} from './catalog-models.js?v=rig-20261208';
+import {createCatalogModel} from './catalog-models.js?v=design-v2-20261213';
 // One renderer, one mesh at a time. The canvases are actual renders of the
 // same factory used in the venue; never the original source pictures.
 export function renderAvatarPreviews(T, entries, onComplete=()=>{}) {

@@ -1,5 +1,5 @@
-import {AVATAR_BASE,normalizeAvatarUrl,DEFAULT_AVATAR_ID} from './avatar-roster.js?v=20-20261208';
-export {DEFAULT_AVATAR_ID} from './avatar-roster.js?v=20-20261208';
+import {AVATAR_BASE,normalizeAvatarUrl,DEFAULT_AVATAR_ID} from './avatar-roster.js?v=design-v2-20261213';
+export {DEFAULT_AVATAR_ID} from './avatar-roster.js?v=design-v2-20261213';
 const specs=[
   ['12444.png', 'テリア（大きめ）', 'terrier', {fur:0x946436, back:0x4f4030, chibi:true}],
   ['12555.png', 'テリア（すらっと）', 'terrier', {fur:0xa47546, back:0x58493a}],
@@ -21,6 +21,10 @@ const specs=[
   ['fan_m_b.model', 'ライブファン・ヘッドホン', 'resident', {"skin":14793117,"hair":3157035,"shirt":4144709,"inner":11117734,"pants":6907728,"shoes":8484519,"style":"jacket","body":0.91,"hairStyle":"short","glasses":"clear","headphones":true,"bag":true,"badge":true}],
   ['fan_f_a.model', 'ライブファン・リボン', 'resident', {"skin":15253157,"hair":3155497,"shirt":9070495,"pants":3158068,"shoes":2697259,"style":"hoodie","female":true,"body":0.88,"hairStyle":"twin","skirt":true,"shortSkirt":true,"bag":true,"badge":true}],
   ['fan_f_b.model', 'ライブファン・淡色パーカー', 'resident', {"skin":14924710,"hair":3156010,"shirt":13153480,"pants":10656678,"shoes":15262941,"style":"hoodie","female":true,"body":0.98,"hairStyle":"bob","skirt":true,"glasses":"clear","bag":true,"badge":true}],
+  ['black_cat.model','黒猫のライブファン','live-mascot',{}],
+  ['tv_robot.model','テレビ頭ロボット','live-mascot',{}],
+  ['alien.model','宇宙人','live-mascot',{}],
+  ['capybara.model','カピバラ','live-mascot',{}],
 ];
 export const AVATAR_CATALOG=specs.map(([file,label,kind,config])=>({id:file.substring(0,file.lastIndexOf('.')),file,label,kind,config}));
 const choices=new Map(AVATAR_CATALOG.map(choice=>[choice.id,choice]));

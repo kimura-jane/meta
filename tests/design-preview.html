@@ -2,15 +2,25 @@
 const html=await(await fetch('../index.html')).text();const doc=new DOMParser().parseFromString(html,'text/html');doc.querySelectorAll('script').forEach(s=>s.remove());
 for(const node of [...doc.body.children])document.body.append(document.importNode(node,true));
 const T=window.THREE;
-const {initVenue,createAllVenue}=await import('../js/venue.js');
-const {createCatalogModel}=await import('../js/catalog-models.js');
-const {AVATAR_CATALOG}=await import('../js/avatar-catalog.js');
+const {initVenue,createAllVenue}=await import('../js/venue.js?v=design-v2b-20261213');
+const {createCatalogModel}=await import('../js/catalog-models.js?v=design-v2-20261213');
+const {AVATAR_CATALOG}=await import('../js/avatar-catalog.js?v=design-v2-20261213');
+const {initSettings}=await import('../js/settings.js?v=design-v2b-20261213');
 const scene=new T.Scene();scene.background=new T.Color(0x181719);
-const renderer=new T.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);document.querySelector('#canvas-container').append(renderer.domElement);
+const renderer=new T.WebGLRenderer({antialias:true});document.querySelector('#canvas-container').append(renderer.domElement);
+const loaded=[];const loader=T.TextureLoader.prototype.load;
+T.TextureLoader.prototype.load=function(url,onLoad,onProgress,onError){
+  const local=url.startsWith('https://raw.githubusercontent.com/kimura-jane/meta/main/')?'../'+url.split('/main/')[1]:url;
+  return loader.call(this,local,t=>{onLoad?.(t);loaded.push(url);},onProgress,onError);
+};
 initVenue(scene,{mobile:true});createAllVenue();
-const choice=AVATAR_CATALOG.find(a=>a.id==='black_cat');const model=createCatalogModel(T,choice);model.position.set(0,0,5);scene.add(model);
+let model;
+function choose(id){if(model){scene.remove(model);model.userData.release?.();}model=createCatalogModel(T,AVATAR_CATALOG.find(a=>a.id===id));model.position.set(0,0,5);scene.add(model);document.body.dataset.avatar=id;}
+choose('black_cat');
 const camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,100);camera.position.set(0,3.1,9.8);camera.lookAt(0,1,5);
+function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+resize();addEventListener('resize',resize);
 document.querySelector('#user-count').textContent='1';document.querySelector('#request-stage-btn').disabled=false;
-const settings=document.createElement('button');settings.id='settings-btn';settings.textContent='設定';document.body.append(settings);
-renderer.render(scene,camera);document.body.dataset.ready='true';
+initSettings('テスト',{onAvatarChange:choose},{avatarId:'black_cat'});
+renderer.setAnimationLoop(()=>{renderer.render(scene,camera);if(loaded.some(x=>x.includes('IMG_9719.jpeg')))document.body.dataset.ready='true';});
 </script></body></html>

@@ -6,7 +6,7 @@ import {
   animateVenue,
   changeStageBackground,
   setRoomBrightness
-} from './venue.js?v=design-v2-20261213';
+} from './venue.js?v=design-v2b-20261213';
 
 import {
   connectToPartyKit,
@@ -37,7 +37,7 @@ import {
   unpinComment,
   getEmojiCategories,
   isBlockedConnection, safetySnapshot, setUserBlocked, safetyAction
-} from './connection.js?v=avatar-rig-20261208';
+} from './connection.js?v=design-v2b-20261213';
 
 import {
   initSettings,
@@ -47,7 +47,7 @@ import {
   updateCurrentSpeakers,
   setHostAuthResult,
   setSecretModeUI
-} from './settings.js?v=design-v2-20261213';
+} from './settings.js?v=design-v2b-20261213';
 
 import {
   createAvatar,
@@ -57,7 +57,7 @@ import {
   createPenlight,
   addChatMessage,
   debugLog
-} from './utils.js?v=design-v2-20261213';
+} from './utils.js?v=design-v2b-20261213';
 
 import { updateAvatarMotion } from './dogu-avatar.js?v=rig-20261208';
 import { avatarUrl, AVATAR_CATALOG, DEFAULT_AVATAR_ID } from './avatar-catalog.js?v=design-v2-20261213';

@@ -2,7 +2,7 @@
 // ✅ 主催者判定はサーバ結果だけで確定する（ローカル照合しない）
 // ✅ connection.js から setHostAuthResult(ok, reason) が呼ばれる想定
 
-import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=avatar-rig-20261208';
+import { getAgoraMode, setAgoraMode, setDebugEnabled, getDebugEnabled } from './connection.js?v=design-v2b-20261213';
 import { AVATAR_CATALOG } from './avatar-catalog.js?v=design-v2-20261213';
 import {renderAvatarPreviews} from './avatar-preview.js?v=design-v2-20261213';
 

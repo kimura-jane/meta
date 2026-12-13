@@ -2,7 +2,7 @@
 // 会場装飾（Three.js）
 // ============================================
 
-import { debugLog } from './utils.js?v=design-v2-20261213';
+import { debugLog } from './utils.js?v=design-v2b-20261213';
 
 const THREE = window.THREE;
 
@@ -201,9 +201,9 @@ function createZeppFloor() {
     // A continuous matte wood floor with subtle board seams. No random
     // coloured circles or luminous grids; walkable dimensions unchanged.
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 30),
-        new THREE.MeshStandardMaterial({color:0x42372f,roughness:.89,metalness:0}));
+        new THREE.MeshStandardMaterial({color:0x57483a,roughness:.89,metalness:0}));
     floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-    const seam=new THREE.MeshStandardMaterial({color:0x302923,roughness:1});
+    const seam=new THREE.MeshStandardMaterial({color:0x463a30,roughness:1});
     const seams=new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.002,30),seam,49);
     const o=new THREE.Object3D();
     for(let i=0;i<49;i++){o.position.set(-14.4+i*.6,.003,0);o.updateMatrix();seams.setMatrixAt(i,o.matrix);}
@@ -419,7 +419,14 @@ function createSideSpeakers() {
         );
         grill.position.set(x, 2.5, -3.49);
         scene.add(grill);
-
+        const rimMat=new THREE.MeshStandardMaterial({color:0x363638,roughness:.86});
+        const driverMat=new THREE.MeshStandardMaterial({color:0x151617,roughness:.96});
+        for(const [dy,r] of [[.57,.34],[-.45,.43]]){
+          const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.027,8,24),rimMat);
+          ring.position.set(x,2.5+dy,-3.47);scene.add(ring);
+          const driver=new THREE.Mesh(new THREE.CircleGeometry(r*.92,24),driverMat);
+          driver.position.set(x,2.5+dy,-3.46);scene.add(driver);
+        }
         const sub = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.2, 1.2), mat);
         sub.position.set(x, 0.6, -4);
         scene.add(sub);

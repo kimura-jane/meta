@@ -6,9 +6,9 @@ import {
   debugLog,
   addSpeakerIndicator,
   removeSpeakerIndicator
-} from './utils.js?v=avatar-rig-20261208';
+} from './utils.js?v=design-v2b-20261213';
 
-import { setHostAuthResult } from './settings.js?v=avatar-rig-20261208';
+import { setHostAuthResult } from './settings.js?v=design-v2b-20261213';
 import { safetyToken } from './safety.js?v=1';
 const installationToken = safetyToken();
 const people = new Map();

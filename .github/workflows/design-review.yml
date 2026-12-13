@@ -15,6 +15,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run test:avatars
       - run: npm run check
+      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright-core@1.51.1
       - name: Browser verification and actual rendered screenshots
         run: |
           set -euo pipefail
@@ -26,8 +27,8 @@ jobs:
           for size in 320,720 390,844 844,390 1280,800; do
             google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --window-size="$size" --force-device-scale-factor=1 --virtual-time-budget=6000 --dump-dom http://127.0.0.1:8765/tests/venue-layout.html > /tmp/design-review/layout-$size.html
             grep -F 'VENUE_LAYOUT_PASS</output>' /tmp/design-review/layout-$size.html
-            google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --window-size="$size" --virtual-time-budget=12000 --screenshot="/tmp/design-review/venue-$size.png" http://127.0.0.1:8765/tests/design-preview.html
           done
+          node tests/design-browser.mjs
           google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/tests/safety-ui.html | grep -F 'SAFETY_UI_PASS</output>'
           google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=45000 --dump-dom http://127.0.0.1:8765/tests/avatar-preview.html | grep -F 'AVATAR_PREVIEW_PASS</output>'
       - uses: actions/upload-artifact@v4

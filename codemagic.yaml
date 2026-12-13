@@ -80,6 +80,12 @@ workflows:
         script: |
           set -eu
           python3 ios-app/tools/derive_testflight_signing.py
+      - name: Allocate next App Store Connect build number
+        script: |
+          set -eu
+          NEXT_BUILD="$(python3 ios-app/tools/next_build_number.py)"
+          echo "META_BUILD_NUMBER=$NEXT_BUILD" >> "$CM_ENV"
+          echo "Selected build number: $NEXT_BUILD"
       - name: Verify release configuration and generate the Xcode project
         script: |
           set -eu

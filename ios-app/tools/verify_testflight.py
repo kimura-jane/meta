@@ -1,4 +1,4 @@
-"""Validate manual TestFlight inputs and inspect the IPA before any upload."""
+"""Validate TestFlight inputs and inspect the IPA before any upload."""
 import argparse
 import os
 import plistlib
@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 def settings():
     build = os.getenv("META_BUILD_NUMBER", "")
     if not re.fullmatch(r"[1-9][0-9]{0,3}", build):
-        raise ValueError("META_BUILD_NUMBER: set the next unused integer from 1 to 9999")
+        raise ValueError("META_BUILD_NUMBER: expected allocated integer from 1 to 9999")
     values = {k: os.environ[k] for k in
               ("APP_BUNDLE_ID", "APPLE_TEAM_ID", "META_ROOM_URL", "META_PRIVACY_URL", "META_SUPPORT_URL")}
     if any(urlsplit(values[k]).query or urlsplit(values[k]).fragment for k in

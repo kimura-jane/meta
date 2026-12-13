@@ -1,0 +1,29 @@
+name: iOS build configuration checks (no upload)
+on:
+  push:
+    branches: [ios/app-store-prep]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s ios-app/tools -p 'test_*.py' -v
+      - name: Check workflow ordering and Japanese version metadata
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          workflow=Path('codemagic.yaml').read_text()
+          assert workflow.index('Allocate next App Store Connect build number') < workflow.index('Read Apple Team ID from the installed App Store profile')
+          assert 'META_BUILD_NUMBER=$NEXT_BUILD' in workflow
+          project=Path('ios-app/project.yml').read_text()
+          assert 'MARKETING_VERSION: "1.0.0"' in project
+          assert 'developmentLanguage: ja' in project
+          assert 'CFBundleDevelopmentRegion: ja' in project
+          assert 'CFBundleLocalizations: [ja]' in project
+          print('IOS_CONFIG_PASS')
+          PY

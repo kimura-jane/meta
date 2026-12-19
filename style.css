@@ -1415,8 +1415,7 @@ body.chat-keyboard #chat-messages { max-height:60px; }
 
 /* Actual 3D model renders, not original avatar pictures. */
 #settings-panel #avatar-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-#avatar-grid .avatar-option { display:flex; flex-direction:column; aspect-ratio:auto; background:#292a2b; border:1px solid transparent; border-radius:6px; }
-#avatar-grid .avatar-label { padding:4px 3px 6px; font-size:10px; line-height:1.35; min-height:36px; color:var(--ui-text); overflow-wrap:anywhere; }
-#avatar-grid .avatar-option[aria-pressed=true] .avatar-label { color:var(--ui-accent); }
+#avatar-grid .avatar-option { display:block; aspect-ratio:1; background:#292a2b; border:1px solid transparent; border-radius:6px; }
+#avatar-grid .avatar-label { display:none; }
 #avatar-grid .avatar-option[aria-pressed=true] { border-color:var(--ui-accent); }
 #avatar-grid canvas { display:block; width:100%; height:auto; aspect-ratio:1; object-fit:contain; pointer-events:none; }
